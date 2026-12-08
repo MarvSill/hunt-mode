@@ -21,7 +21,8 @@ export async function watchNative(onFix: (f: NativeFix) => void, onError: (code:
       backgroundMessage: t('Das Spiel läuft. Dein Standort wird auch bei gesperrtem Bildschirm geteilt.'),
       requestPermissions: true,
       stale: false,
-      distanceFilter: 5,
+      // Schon ab 1 m Bewegung ein neuer Punkt, damit der Standort jede Sekunde aktuell ist (zu Fuss ca. 1,4 m pro Sekunde).
+      distanceFilter: 1,
     },
     (loc, err) => {
       if (err) {
