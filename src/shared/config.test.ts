@@ -151,13 +151,14 @@ describe('Validierung', () => {
 
   it('Bekanntgabe des Fluchtpunkts vor Spielbeginn wird angepasst', () => {
     const c = mergeConfig(defaultConfig(), { game: { duration_minutes: 60 }, start: { head_start_minutes: 10 }, ping: { interval_minutes: 10 }, exit: { reveal_minutes_before_end: 120 } });
-    // Spielzeit gilt mit Vorsprung: gejagt wird 50 min.
-    expect(validateConfig(c).config.exit.reveal_minutes_before_end).toBe(50);
+    // Spielzeit beginnt nach dem Vorsprung: gejagt wird 60 min.
+    expect(validateConfig(c).config.exit.reveal_minutes_before_end).toBe(60);
   });
 
-  it('Vorsprung ist Teil der Spielzeit, Fluchtpunkt öffnet mit dem Ende der Spielzeit', () => {
+  it('Vorsprung kommt vor der Spielzeit, Fluchtpunkt öffnet mit dem Ende der Spielzeit', () => {
     const c = mergeConfig(defaultConfig(), { game: { duration_minutes: 20 }, start: { head_start_minutes: 60 }, exit: { reveal_minutes_before_end: 10, usable_minutes_before_end: 15, arrival_deadline_offset_minutes: 0 } });
-    expect(c.start.head_start_minutes).toBe(15);
+    // Der Vorsprung darf länger sein als die Spielzeit: er kommt dazu.
+    expect(c.start.head_start_minutes).toBe(60);
     expect(c.exit.usable_minutes_before_end).toBe(0);
     expect(c.ping.first_ping_delay_minutes).toBe(0);
     expect(c.exit.arrival_deadline_offset_minutes).toBe(60);

@@ -5,6 +5,7 @@
 --   * alle Pings (auch Blitzjagd-Pings) und wann der nächste Ping jedes Spielers kommt
 --   * welche Joker jeder hat und welche gerade wirken; jedes Einsetzen und Freischalten als Meldung
 --   * Blitzjagden mit Ziel, Fänge, Gefahrenzonen, Spielfeld verlassen usw. (alle Meldungen an Spieler und Hunter, ohne Chat)
+--   * zu jedem Buchstaben (A, B, H1 …) den echten Namen
 -- Die Einstellungen „Zuschauer erlaubt“ und „Verzögerung“ gelten nicht mehr.
 
 -- Alte Prüfung der Zielgruppe entfernen (egal unter welchem Namen), dann neu mit 'zuschauer'.
@@ -98,6 +99,8 @@ begin
   -- Alle Teilnehmenden mit echtem Zustand, Akku, nächstem Ping, wirkenden und vorhandenen Jokern.
   v := jsonb_set(v, '{participants}', coalesce((
     select jsonb_agg(e.value || jsonb_build_object(
+      -- Zuschauer sehen zu jedem Buchstaben den echten Namen (nur sie; im Spiel sonst nur Buchstaben).
+      'name', pr.display_name, 'username', pr.username,
       'state', p.state,
       'battery', p.battery,
       'next_ping_at', case when p.role = 'spieler' then p.next_ping_at end,
@@ -111,6 +114,7 @@ begin
     ) order by e.ordinality)
     from jsonb_array_elements(v -> 'participants') with ordinality e
     join public.participants p on p.id = (e.value ->> 'id')::uuid
+    join public.profiles pr on pr.user_id = p.user_id
   ), '[]'::jsonb));
 
   -- Live-Standorte aller Spieler und Hunter (mit Tempo).

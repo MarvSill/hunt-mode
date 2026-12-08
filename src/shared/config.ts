@@ -51,7 +51,7 @@ export const gameConfigSchema = z.object({
   game: z
     .object({
       timezone: text('Europe/Zurich', 64, 'Zeitzone'),
-      duration_minutes: int(180, 15, 20160, 'Spielzeit mit Vorsprung (min)'),
+      duration_minutes: int(180, 15, 20160, 'Spielzeit nach dem Vorsprung (min)'),
       // Intern: ein einziger Abschnitt, damit die Engine das Spiel am Stück laufen lässt.
       days: int(1, 1, 14, 'Abschnitte'),
       day_length_minutes: int(180, 10, 1440, 'Abschnittslänge (min)'),
@@ -302,8 +302,6 @@ export function normalizeConfig(c: GameConfig): GameConfig {
   c.exit.usable_minutes_before_end = 0;
   c.exit.arrival_deadline_offset_minutes = c.exit.arrival_deadline_offset_minutes ? Math.min(240, Math.max(5, c.exit.arrival_deadline_offset_minutes)) : 60;
   c.speedhunt.no_consecutive_same_target = true;
-  // Spielzeit gilt alles inklusive: der Vorsprung ist ein Teil davon.
-  c.start.head_start_minutes = Math.min(c.start.head_start_minutes, Math.max(0, c.game.duration_minutes - 5));
   // Fangen nur über "Fang melden": der Spieler bestätigt oder lehnt ab.
   c.catch.method = ['touch_confirm'];
   return c;

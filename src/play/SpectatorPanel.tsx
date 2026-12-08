@@ -32,7 +32,7 @@ export default function SpectatorPanel({ s, now }: { s: GameState; now: number }
         <div className="row" style={{ gap: 8 }}>
           <span className="map-chip" style={{ background: colorFor(s, p.id), borderColor: colorFor(s, p.id), color: '#fff', fontWeight: 700 }}>{p.tag ?? '?'}</span>
           <span className="spacer">
-            <strong>{speedText(x?.speed_mps)}</strong>
+            <strong>{p.name}</strong> · <strong>{speedText(x?.speed_mps)}</strong>
             <span className="muted small"> · {ageText(x?.at, now)}{p.battery != null ? ` · 🔋 ${Math.round(p.battery)} %` : ''}</span>
           </span>
           {p.role === 'spieler' && <span className={`badge${['aktiv'].includes(p.state) ? ' green' : ''}`}>{STATE_LABELS[p.state] ?? p.state}</span>}
@@ -67,6 +67,22 @@ export default function SpectatorPanel({ s, now }: { s: GameState; now: number }
         <h2 style={{ margin: 0 }}>{t('Hunter-Team')}</h2>
         <ul className="list">{hunters.map(row)}</ul>
       </div>
+    </div>
+  );
+}
+
+/** Zuschauer: neben der Karte, wer welcher Buchstabe ist. */
+export function SpectatorLegend({ s }: { s: GameState }) {
+  const list = s.participants.filter((p) => (p.role === 'spieler' || p.role === 'hunter') && p.tag);
+  if (list.length === 0) return null;
+  return (
+    <div className="spectator-legend" aria-label={t('Wer ist wer')}>
+      {list.map((p) => (
+        <span key={p.id} className="legend-item">
+          <span className="legend-tag" style={{ background: colorFor(s, p.id) }}>{p.tag}</span>
+          <span className={['aktiv', 'ausserhalb'].includes(p.state) || p.role === 'hunter' ? '' : 'muted'}>{p.name}</span>
+        </span>
+      ))}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { isNative } from './native';
 
 // Lädt game_state() und hält ihn aktuell: Realtime auf game_ticks (Änderungszähler),
 // dazu ein Client-Tick alle 15 s, falls pg_cron fehlt oder die Verbindung hängt.
+// Zuschauer holen den Spielstand alle 2 s (alle anderen alle 5 s), damit sie das Spiel möglichst live sehen.
 export function useGameState(gameId: string | undefined, onNew?: (n: Notification[]) => void) {
   const [state, setState] = useState<GameState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -15,6 +16,8 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
   const again = useRef(false);
   const onNewRef = useRef(onNew);
   onNewRef.current = onNew;
+  const stateRef = useRef<GameState | null>(null);
+  stateRef.current = state;
 
   const load = useCallback(async () => {
     if (!gameId) return;
@@ -70,12 +73,16 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
     // Handy-App: auch im Hintergrund weiter nachschauen, damit Ping-Alarme ankommen (die Live-Verbindung schläft dort oft ein).
     // Alle 5 s den Spielstand holen (neue Pings kommen so schnell an); den Spieltakt selbst nur jedes dritte Mal anstossen.
     let n = 0;
+    let last = 0;
     const tick = setInterval(() => {
       if (document.visibilityState !== 'visible' && !isNative) return;
+      const every = stateRef.current?.me.role === 'zuschauer' ? 2000 : 5000;
+      if (Date.now() - last < every - 200) return;
+      last = Date.now();
       n++;
       if (n % 3 === 0) void api.tick(gameId).then(load, () => void load());
       else void load();
-    }, 5000);
+    }, 1000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };

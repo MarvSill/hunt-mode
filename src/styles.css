@@ -531,7 +531,7 @@ body.kb-open .tabbar, body.kb-open .running-bar { display: none; }
 /* Eigener Punkt: Blickrichtung als Kegel */
 .hm-mk { position: relative; }
 .hm-heading { position: absolute; inset: 0; pointer-events: none; }
-.hm-heading::before { content: ''; position: absolute; left: 50%; bottom: 100%; margin-bottom: 1px; transform: translateX(-50%); width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid rgba(255,59,48,.85); filter: drop-shadow(0 0 2px rgba(0,0,0,.6)); }
+.hm-heading::before { content: ''; position: absolute; left: 50%; bottom: 100%; margin-bottom: -3px; transform: translateX(-50%); width: 60px; height: 50px; clip-path: polygon(50% 100%, 0 0, 100% 0); background: linear-gradient(to top, rgba(255,59,48,.75), rgba(255,59,48,0)); pointer-events: none; }
 /* Wiederholung: Steuerung, im Vollbild auf der Karte */
 .replay-ctl { gap: 8px; margin: 8px 0; }
 .replay-ctl.on-map { width: min(560px, calc(100vw - 100px)); background: rgba(13,17,23,.92); border: 1px solid var(--border); border-radius: 14px; padding: 8px; margin: 0; }
@@ -556,3 +556,8 @@ button.is-loading::after {
   background: linear-gradient(90deg, transparent, var(--red-2), transparent);
   animation: hm-busy 1s ease-in-out infinite;
 }
+
+/* Zuschauer: wer ist wer (neben der Karte) */
+.spectator-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; font-size: 14px; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-tag { min-width: 26px; height: 22px; padding: 0 5px; border-radius: 11px; color: #fff; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; }

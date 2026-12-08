@@ -4,7 +4,7 @@ import { App as CapApp } from '@capacitor/app';
 import Icon, { type IconName } from '../components/Icon';
 import MapView, { type Marker } from '../components/MapView';
 import RulesSummary from '../components/RulesSummary';
-import { api, clock, countdown, SOURCE_LABELS, type MapFeature, type Notification } from '../lib/engine';
+import { api, clock, countdown, ITEM_LABELS, SOURCE_LABELS, type MapFeature, type Notification } from '../lib/engine';
 import { errorText } from '../lib/supabase';
 import { useTracker } from '../lib/tracker';
 import { useGameState, useNow } from '../lib/useGame';
@@ -15,7 +15,7 @@ import EmergencyBox from './EmergencyBox';
 import { colorFor, Confirm, nameOf, Section, tagOf } from './common';
 import { CallButtons } from './EmergencyBox';
 import HunterPanel from './HunterPanel';
-import PlayerPanel, { CatchAsk, JokerBox, PlayerAlerts, PlayerMore } from './PlayerPanel';
+import PlayerPanel, { activeJokers, CatchAsk, JokerBox, PlayerAlerts, PlayerMore } from './PlayerPanel';
 import Result from './Result';
 import { t, lazy } from '../i18n';
 import { isNative, nativeNotify, openAppSettings } from '../lib/native';
@@ -24,7 +24,7 @@ import { SpeedhuntButtons, SpeedhuntDialog } from './SpeedhuntMap';
 import Loader from '../components/Loader';
 import Swipe from '../components/Swipe';
 import SafetyNotice from './SafetyNotice';
-import SpectatorPanel, { speedText } from './SpectatorPanel';
+import SpectatorPanel, { SpectatorLegend, speedText } from './SpectatorPanel';
 import HunterDraw from './HunterDraw';
 import Guide, { type GuideStep } from '../components/Guide';
 import { setMapSettings, useMapSettings } from '../lib/mapStyle';
@@ -98,15 +98,24 @@ function useHeading(on: boolean): number | null {
     const absolute = 'ondeviceorientationabsolute' in window;
     const ev = absolute ? 'deviceorientationabsolute' : 'deviceorientation';
     window.addEventListener(ev, handle as EventListener);
-    // iPhone: der Kompass braucht einmal eine Erlaubnis, die nur nach einem Antippen gefragt werden darf.
+    // iPhone: der Kompass braucht einmal eine Erlaubnis, die nur nach einem echten Antippen gefragt werden darf.
+    // iOS zählt dafür erst das Loslassen (touchend/click), nicht das Berühren. Bis es klappt, bei jedem Antippen erneut.
+    const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    const needsAsk = typeof D?.requestPermission === 'function';
     const ask = () => {
-      const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-      if (typeof D?.requestPermission === 'function') void D.requestPermission().catch(() => undefined);
+      void D.requestPermission!().then((r) => { if (r === 'granted' || r === 'denied') stopAsking(); }, () => undefined);
     };
-    document.addEventListener('pointerdown', ask, { once: true });
+    const stopAsking = () => {
+      document.removeEventListener('touchend', ask);
+      document.removeEventListener('click', ask);
+    };
+    if (needsAsk) {
+      document.addEventListener('touchend', ask);
+      document.addEventListener('click', ask);
+    }
     return () => {
       window.removeEventListener(ev, handle as EventListener);
-      document.removeEventListener('pointerdown', ask);
+      stopAsking();
     };
   }, [on]);
   return h;
@@ -250,7 +259,10 @@ export default function PlayPage() {
   const closeTips = () => { setTipsDone((d) => ({ ...d, [tipKey]: true })); try { localStorage.setItem(tipKey, '1'); } catch { /* egal */ } };
   const [pauseReason, setPauseReason] = useState('');
   const tracker = useTracker(id, tracking, kick);
-  const heading = useHeading(tracking);
+  const compass = useHeading(tracking);
+  // Blickrichtung: Kompass; ohne Kompass beim Gehen die GPS-Laufrichtung.
+  const gpsDir = tracker.last && (tracker.last.speed ?? 0) > 0.8 && tracker.last.heading != null && Number.isFinite(tracker.last.heading) ? Math.round(tracker.last.heading) : null;
+  const heading = compass ?? gpsDir;
   const mapSettings = useMapSettings();
   const pos = tracker.last ? { lat: tracker.last.lat, lng: tracker.last.lng } : null;
   // Handy-App im Hintergrund: nach jedem gesendeten Standort auch den Spielstand holen (neue Pings und Meldungen).
@@ -353,7 +365,7 @@ export default function PlayPage() {
       list.push({
         id: `pos${x.participant_id}`, lat: x.lat, lng: x.lng, accuracy: x.accuracy_m,
         color: isMe ? ME_COLOR : colorFor(s, x.participant_id), kind: isMe ? 'me' : pp?.role === 'spieler' ? 'player' : 'hunter',
-        label: `${isMe ? t('Du') : pp?.tag ?? pp?.name ?? '?'}${x.live && !isMe && !spectator ? t(' (LIVE)') : ''}${spectator ? ` · ${speedText(x.speed_mps)}` : ''} · ${clock(x.at)}`,
+        label: `${isMe ? t('Du') : spectator && pp?.tag ? `${pp.tag} · ${pp.name}` : pp?.tag ?? pp?.name ?? '?'}${x.live && !isMe && !spectator ? t(' (LIVE)') : ''}${spectator ? ` · ${speedText(x.speed_mps)}` : ''} · ${clock(x.at)}`,
         pulse: x.live && tf && !isMe, text: pp?.tag ?? undefined, heading: !isMe && spectator && x.heading != null ? x.heading : isMe ? heading ?? undefined : undefined,
       });
     }
@@ -518,6 +530,9 @@ export default function PlayPage() {
                       {' · '}{countdown(s.me.radar.ends_at, now)}
                     </span>
                   )}
+                  {role === 'spieler' && activeJokers(s).map((e) => (
+                    <span key={e.id} className="map-chip green" role="status">🃏 {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
+                  ))}
                   {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
                     <span className="map-chip" title={t('Dann wird das Spielfeld kleiner (die neue Grenze ist gestrichelt).')}>🎯 {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
                   )}
@@ -578,6 +593,7 @@ export default function PlayPage() {
                       {fullMap ? <>{actions}{pingPick}{othersBtn}{dangerBtn}</> : null}
                     </MapView>
                   </div>
+                  {role === 'zuschauer' && <SpectatorLegend s={s} />}
                   {!fullMap && (
                     <div className="map-under">
                       {actions}

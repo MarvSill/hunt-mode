@@ -1407,4 +1407,12 @@ export const en: Record<string, string> = {
   "Blitzjagd auf {0}": "Blitz hunt on {0}",
   "{0} von {1} Pings": "{0} of {1} pings",
   "frei": "free",
+  "{0} Vorsprung + {1} Spielzeit": "{0} head start + {1} play time",
+  "Spielzeit (nach dem Vorsprung)": "Play time (after the head start)",
+  "Zuerst läuft der Vorsprung, danach beginnt die Spielzeit. Das ganze Spiel dauert {0}. Es endet pünktlich, ohne Nachspielzeit.": "First the head start runs, then the play time begins. The whole game lasts {0}. It ends on time, with no extra time.",
+  "Zuerst haben die Spieler {0} Vorsprung. Danach läuft die Spielzeit von {1} am Stück und endet pünktlich (eine Pause des Hosts wird angehängt). Direkt nach dem Vorsprung kommt der erste Ping.": "First the players get {0} head start. Then the play time of {1} runs in one go and ends on time (a host pause is added). The first ping comes right after the head start.",
+  "{0} aktiv": "{0} active",
+  "Wer ist wer": "Who is who",
+  "Spielzeit nach dem Vorsprung (min)": "Play time after the head start (min)",
+  "Das Spiel läuft am Stück von Anfang bis Ende. Pausieren kann nur der Host, dann steht die Zeit still. Zuerst läuft der Vorsprung, erst danach beginnt die Spielzeit. Das Spiel endet pünktlich. Alle Zeiten müssen hineinpassen: Verkleinerung, Pings, Blitzjagden, Joker und Meldungen. Passt etwas nicht, korrigiert die App den Wert automatisch und sagt dir, was sie geändert hat.": "The game runs in one go from start to finish. Only the host can pause, then the clock stops. First the head start runs, only then does the play time begin. The game ends on time. All times must fit: shrinking, pings, blitz hunts, jokers and messages. If something doesn’t fit, the app corrects the value automatically and tells you what it changed.",
 };

@@ -1407,4 +1407,12 @@ export const fr: Record<string, string> = {
   "Blitzjagd auf {0}": "Chasse éclair sur {0}",
   "{0} von {1} Pings": "{0} pings sur {1}",
   "frei": "libres",
+  "{0} Vorsprung + {1} Spielzeit": "{0} d’avance + {1} de jeu",
+  "Spielzeit (nach dem Vorsprung)": "Durée de jeu (après l’avance)",
+  "Zuerst läuft der Vorsprung, danach beginnt die Spielzeit. Das ganze Spiel dauert {0}. Es endet pünktlich, ohne Nachspielzeit.": "D’abord l’avance, ensuite commence la durée de jeu. La partie entière dure {0}. Elle se termine à l’heure, sans prolongation.",
+  "Zuerst haben die Spieler {0} Vorsprung. Danach läuft die Spielzeit von {1} am Stück und endet pünktlich (eine Pause des Hosts wird angehängt). Direkt nach dem Vorsprung kommt der erste Ping.": "D’abord les joueurs ont {0} d’avance. Ensuite la durée de jeu de {1} se déroule d’une traite et se termine à l’heure (une pause de l’hôte est ajoutée). Le premier ping arrive juste après l’avance.",
+  "{0} aktiv": "{0} actif",
+  "Wer ist wer": "Qui est qui",
+  "Spielzeit nach dem Vorsprung (min)": "Durée de jeu après l’avance (min)",
+  "Das Spiel läuft am Stück von Anfang bis Ende. Pausieren kann nur der Host, dann steht die Zeit still. Zuerst läuft der Vorsprung, erst danach beginnt die Spielzeit. Das Spiel endet pünktlich. Alle Zeiten müssen hineinpassen: Verkleinerung, Pings, Blitzjagden, Joker und Meldungen. Passt etwas nicht, korrigiert die App den Wert automatisch und sagt dir, was sie geändert hat.": "La partie se déroule d’une traite du début à la fin. Seul l’hôte peut mettre en pause, le temps s’arrête alors. D’abord l’avance, ensuite seulement commence la durée de jeu. La partie se termine à l’heure. Tous les temps doivent y tenir : réduction, pings, chasses éclair, jokers et messages. Si quelque chose ne va pas, l’app corrige la valeur automatiquement et te dit ce qu’elle a changé.",
 };
