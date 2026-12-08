@@ -103,16 +103,27 @@ export function PlayerMore({ s, act }: Pick<PanelProps, 's' | 'act'>) {
   );
 }
 
+/** Eigene Joker, die gerade wirken und eine Restzeit haben (Nähe-Radar hat eine eigene Anzeige). */
+export function activeJokers(s: PanelProps['s']) {
+  return s.me.effects.filter((e): e is typeof e & { ends_at: string } => !!e.ends_at && !['fake_ping', 'hunter_snapshot', 'leo', 'naehe_radar'].includes(e.type));
+}
+
 /** Joker gut sichtbar: grosser Titel, darunter jeder Joker mit eigenem Zeichen. Noch gesperrte mit Uhrzeit. */
 export function JokerBox({ s, now, act, running }: Pick<PanelProps, 's' | 'now' | 'act'> & { running: boolean }) {
   const g = s.game;
   const cfg = g.config;
   const huntStart = g.hunt_start_at ? new Date(g.hunt_start_at).getTime() : null;
   const locked = huntStart == null ? cfg.joker.types : cfg.joker.types.filter((j) => huntStart + j.after_minutes * 60000 > now);
-  if (s.me.inventory.length === 0 && locked.length === 0) return null;
+  const active = activeJokers(s);
+  if (s.me.inventory.length === 0 && locked.length === 0 && active.length === 0) return null;
   return (
     <div className="joker-box">
       <h2 className="joker-title">🃏 {t('Deine Joker')}</h2>
+      {active.map((e) => (
+        <div key={e.id} className="notice success" role="status">
+          <strong>{ITEM_ICONS[e.type] ?? '🃏'} {t('{0} aktiv', { 0: ITEM_LABELS[e.type] ?? e.type })}</strong> · {t('noch {0}', { 0: countdown(e.ends_at, now) })}
+        </div>
+      ))}
       <div className="joker-grid">
         {s.me.inventory.map((i) => (
           <div key={i.id} className="joker-card">

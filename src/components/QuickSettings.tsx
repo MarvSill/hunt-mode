@@ -76,11 +76,11 @@ export default function QuickSettings({ config, onChange }: Props) {
         />
       </Box>
 
-      <Box title={t('Zeit')} icon="⏱️" summary={t('{0} am Stück · {1} Vorsprung', { 0: formatMinutes(g.duration_minutes), 1: formatMinutes(config.start.head_start_minutes) })} info={SETTING_HELP.times}>
-        <Duration label={t('Spielzeit (alles inklusive)')} value={g.duration_minutes} min={15} max={20160} onChange={setDuration} />
-        <Duration label={t('Vorsprung der Spieler')} value={config.start.head_start_minutes} min={0} max={Math.min(600, Math.max(0, g.duration_minutes - 5))}
+      <Box title={t('Zeit')} icon="⏱️" summary={t('{0} Vorsprung + {1} Spielzeit', { 0: formatMinutes(config.start.head_start_minutes), 1: formatMinutes(g.duration_minutes) })} info={SETTING_HELP.times}>
+        <Duration label={t('Spielzeit (nach dem Vorsprung)')} value={g.duration_minutes} min={15} max={20160} onChange={setDuration} />
+        <Duration label={t('Vorsprung der Spieler')} value={config.start.head_start_minutes} min={0} max={600}
           onChange={(v) => set('start', 'head_start_minutes', v)} />
-        <div className="muted small">{t('Die Spielzeit zählt ab dem Start und enthält den Vorsprung. Gejagt wird danach noch {0}. Das Spiel endet pünktlich, ohne Nachspielzeit.', { 0: formatMinutes(hunt) })}</div>
+        <div className="muted small">{t('Zuerst läuft der Vorsprung, danach beginnt die Spielzeit. Das ganze Spiel dauert {0}. Es endet pünktlich, ohne Nachspielzeit.', { 0: formatMinutes(config.start.head_start_minutes + g.duration_minutes) })}</div>
         <Toggle label={t('Hunter warten am Startpunkt während des Vorsprungs')} value={config.start.hunters_must_stay_in_hq}
           onChange={(v) => set('start', 'hunters_must_stay_in_hq', v)} />
       </Box>
@@ -161,10 +161,6 @@ export default function QuickSettings({ config, onChange }: Props) {
         <Toggle label={t('ÖV, Taxi und Auto erlaubt')} value={config.transport.motorized_allowed} onChange={(v) => set('transport', 'motorized_allowed', v)} />
         <Toggle label={t('Velo und Trottinett erlaubt')} value={config.transport.bikes_allowed} onChange={(v) => set('transport', 'bikes_allowed', v)} />
         <div className="muted small">{t('Zu Fuss geht immer. Fahrten muss man nicht anmelden, und niemand wird dabei live gezeigt.')}</div>
-      </Box>
-
-      <Box title={t('Extras')} icon="✨" summary={config.spectator.enabled ? t('Zuschauer') : t('keine')} info={SETTING_HELP.extras}>
-        <Toggle label={t('Zuschauer erlaubt')} value={config.spectator.enabled} onChange={(v) => set('spectator', 'enabled', v)} />
       </Box>
     </div>
   );

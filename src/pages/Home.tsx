@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { STATUS_LABELS, deleteGame, joinGame, myGames, type Game } from '../lib/games';
 import { errorText } from '../lib/supabase';
 import ReplayAsk from '../components/ReplayAsk';
+import { myFriends, myInvites, respondInvite, type Invite } from '../lib/friends';
 import Loader from '../components/Loader';
 import { t, locale } from '../i18n';
 
@@ -21,9 +22,35 @@ export default function HomePage() {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [showOld, setShowOld] = useState(false);
 
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [requests, setRequests] = useState(0);
+  const [inviteBusy, setInviteBusy] = useState(false);
+
   useEffect(() => {
     myGames().then(setGames, (e) => setError(errorText(e)));
+    // Einladungen und Freundschaftsanfragen: beim Öffnen und alle 15 s.
+    const check = () => {
+      void myInvites().then(setInvites, () => undefined);
+      void myFriends().then((l) => setRequests(l.filter((f) => f.kind === 'an_mich').length), () => undefined);
+    };
+    check();
+    const timer = setInterval(check, 15000);
+    return () => clearInterval(timer);
   }, []);
+
+  async function answer(inv: Invite, accept: boolean) {
+    setInviteBusy(true);
+    setJoinError(null);
+    try {
+      await respondInvite(inv.game_id, accept);
+      setInvites((l) => l.filter((x) => x.game_id !== inv.game_id));
+      if (accept) navigate(`/spiel/${inv.game_id}`);
+    } catch (err) {
+      setJoinError(errorText(err));
+    } finally {
+      setInviteBusy(false);
+    }
+  }
 
   async function join(e: FormEvent) {
     e.preventDefault();
@@ -64,6 +91,26 @@ export default function HomePage() {
           <Icon name="play" />
         </Link>
       ))}
+
+      {invites.map((inv) => (
+        <div key={inv.game_id} className="game-card live stack" style={{ alignItems: 'stretch' }} role="status">
+          <div>
+            <strong>✉️ {t('Einladung: „{0}“', { 0: inv.game_name })}</strong>
+            <div className="small muted">{inv.host_name ? t('{0} lädt dich ein.', { 0: inv.host_name }) : t('Du bist eingeladen.')}</div>
+          </div>
+          <div className="row">
+            <button className="primary" disabled={inviteBusy} onClick={() => answer(inv, true)}>{t('Annehmen')}</button>
+            <button className="ghost" disabled={inviteBusy} onClick={() => answer(inv, false)}>{t('Ablehnen')}</button>
+          </div>
+        </div>
+      ))}
+      {requests > 0 && (
+        <Link to="/freunde" className="game-card">
+          <span className="status-dot lobby" />
+          <div className="spacer"><strong>{t('{0} Freundschaftsanfrage(n)', { 0: requests })}</strong><div className="small muted">{t('Tippe, um anzunehmen.')}</div></div>
+          <Icon name="chevron" />
+        </Link>
+      )}
 
       <div className="stack" style={{ gap: 10 }}>
         <Link to="/neu" className="tile primary">

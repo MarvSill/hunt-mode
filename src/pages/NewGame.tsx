@@ -7,6 +7,7 @@ import Icon from '../components/Icon';
 import IssueList from '../components/IssueList';
 import QuickSettings from '../components/QuickSettings';
 import { createGame, diffConfig } from '../lib/games';
+import { replayWithPeople } from '../lib/friends';
 import { db, errorText } from '../lib/supabase';
 import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config';
 import { useAuth } from '../lib/auth';
@@ -42,7 +43,6 @@ const GUIDE: GuideStep[] = lazy([
   { target: 'q-🏁', title: 'Fangen und Gewinnen', text: 'Mit Fluchtpunkt müssen die Spieler am Schluss zu einem Ziel. Ohne Fluchtpunkt gewinnt, wer bis zum Ende frei bleibt.' },
   { target: 'q-🃏', title: 'Joker', text: 'Hilfen für die Spieler, die nach einer Zeit frei werden. Du kannst sie auch ausschalten.' },
   { target: 'q-🚌', title: 'Fortbewegung', text: 'Dürfen die Spieler Bus, Tram, Velo oder Trottinett nutzen? Erlaubt oder verboten.' },
-  { target: 'q-✨', title: 'Extras', text: 'Zuschauer erlauben, die mit Verzögerung mitschauen. Für den Anfang kannst du alles so lassen.' },
   { target: 'issues', title: 'Prüfung', text: 'Passt etwas nicht zusammen, steht es hier. Rot muss behoben werden, Gelb ist nur ein Hinweis.' },
   { target: 'create', title: 'Weiter zur Karte', text: 'Tippe hier. Danach zeichnest du das Spielfeld und setzt den Startpunkt. Erst dann bekommst du den Code für deine Freunde.' },
 ]);
@@ -76,6 +76,8 @@ export default function NewGamePage() {
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   /** "Nochmal spielen": auch die Karte des früheren Spiels übernehmen. */
   const [copyMap, setCopyMap] = useState(params.get('karte') !== '0');
+  /** "Nochmal spielen": alle Leute des früheren Spiels sind sofort wieder dabei. */
+  const [samePeople, setSamePeople] = useState(params.get('leute') !== '0');
   /** Hat die Person schon selbst etwas gewählt? Dann die geladenen Grundeinstellungen nicht mehr darüberschreiben. */
   const touched = useRef(false);
 
@@ -176,6 +178,7 @@ export default function NewGamePage() {
         const { error: mErr } = await db().rpc('copy_map', { p_from: fromGame, p_to: game.id });
         if (mErr) throw mErr;
       }
+      if (fromGame && samePeople) await replayWithPeople(fromGame, game.id);
       // Schritt 4: zuerst die Karte, erst danach gibt es den Code zum Einladen.
       navigate(`/spiel/${game.id}/karte?neu=1`, { replace: true });
     } catch (err) {
@@ -258,6 +261,12 @@ export default function NewGamePage() {
               <label className="check" style={{ marginTop: 8 }}>
                 <input type="checkbox" checked={copyMap} onChange={(e) => setCopyMap(e.target.checked)} />
                 <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Gefahrenzonen, Startpunkt und Fluchtpunkte wie im Spiel „{0}“. Du kannst sie danach noch ändern.', { 0: origin })}</span></span>
+              </label>
+            )}
+            {fromGame && (
+              <label className="check" style={{ marginTop: 8 }}>
+                <input type="checkbox" checked={samePeople} onChange={(e) => setSamePeople(e.target.checked)} />
+                <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder im Spiel, mit ihrer Rolle. Niemand muss neu beitreten.', { 0: origin })}</span></span>
               </label>
             )}
           </div>

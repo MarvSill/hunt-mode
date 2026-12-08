@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import ReplayAsk from '../components/ReplayAsk';
+import { nextGame } from '../lib/friends';
 import MapView, { type Marker } from '../components/MapView';
 import { api, clock, SOURCE_LABELS, STATE_LABELS, type GameState, type MapFeature, type Replay } from '../lib/engine';
 import { errorText } from '../lib/supabase';
@@ -33,6 +35,14 @@ export default function Result({ s, zones }: { s: GameState; zones: MapFeature[]
   /** Einzelne Personen ausblenden (nur ihre Wege, Punkte und Pings). */
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [full, setFull] = useState(false);
+  /** Hat jemand schon das nächste Spiel mit den gleichen Leuten erstellt? Dann direkt hin. */
+  const [next, setNext] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    const check = () => void nextGame(s.game.id).then((l) => setNext(l[0] ?? null), () => undefined);
+    check();
+    const timer = setInterval(check, 10000);
+    return () => clearInterval(timer);
+  }, [s.game.id]);
 
   useEffect(() => {
     api.replay(s.game.id).then((x) => {
@@ -174,7 +184,11 @@ export default function Result({ s, zones }: { s: GameState; zones: MapFeature[]
           : winners.size ? tr('Sieger: {0}', { 0: [...winners].map((w) => nameOf(s, w)).join(', ') }) : tr('Die Hunter gewinnen')}</h1>
         <div className="muted">{REASONS[r?.reason ?? ''] ?? ''}</div>
         {r && <div className="small">{r.hours} h · {r.catches} {tr('Fänge ·')} {r.speedhunts} {tr('Blitzjagden ·')} {r.pings} {tr('Pings')}</div>}
-        <button type="button" className="small" style={{ alignSelf: 'center' }} onClick={() => setReplayAsk(true)}>🔁 {tr('Nochmal spielen')}</button>
+        {next ? (
+          <Link to={`/spiel/${next.id}`} className="button primary block big">▶ {tr('Nächstes Spiel „{0}“: zur Lobby', { 0: next.name })}</Link>
+        ) : (
+          <button type="button" className="primary" style={{ alignSelf: 'center' }} onClick={() => setReplayAsk(true)}>🔁 {tr('Nochmal spielen')}</button>
+        )}
         {replayAsk && <ReplayAsk gameId={s.game.id} name={s.game.name} onClose={() => setReplayAsk(false)} />}
         {s.game.config.win.prize && winners.size > 0 && <div className="badge green" style={{ alignSelf: 'center' }}>{tr('Preis:')} {s.game.config.win.prize}</div>}
       </div>

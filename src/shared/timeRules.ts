@@ -31,9 +31,9 @@ export function durationText(min: number): string {
   return min % 1440 === 0 ? t('{0} Tage', { 0: min / 1440 }) : `${Math.round(min / 60)} h`;
 }
 
-/** Zeit, in der gejagt wird: die Spielzeit gilt alles inklusive, der Vorsprung ist ein Teil davon. */
+/** Zeit, in der gejagt wird: die Spielzeit beginnt erst nach dem Vorsprung. */
 export function huntMinutes(c: GameConfig): number {
-  return Math.max(5, c.game.duration_minutes - c.start.head_start_minutes);
+  return Math.max(5, c.game.duration_minutes);
 }
 
 /** Dauer einer Verkleinerungs-Phase (0 = es wird nie kleiner). */
@@ -53,7 +53,6 @@ const LABELS: Record<string, string> = lazy({
   'speedhunt.min_minutes_after_silent_ping': 'Abstand der Blitzjagd zum Ping',
   'out_of_bounds.max_minutes': 'Limit ausserhalb',
   'exit.reveal_minutes_before_end': 'Bekanntgabe des Fluchtpunkts vor Ende',
-  'spectator.delay_minutes': 'Zuschauer-Verzögerung',
 });
 
 function get(c: GameConfig, path: string): number {
@@ -71,18 +70,16 @@ export function timeLimits(c: GameConfig): Record<string, TimeLimit> {
   const d = huntMinutes(c);
   const game = t('die Jagd nach dem Vorsprung nur {0} dauert', { 0: durationText(d) });
   const out: Record<string, TimeLimit> = {
-    'start.head_start_minutes': { max: Math.max(0, c.game.duration_minutes - 5), reason: t('der Vorsprung ein Teil der Spielzeit ({0}) ist', { 0: durationText(c.game.duration_minutes) }) },
     'ping.interval_minutes': { max: Math.max(1, d - 1), reason: t('sonst nach dem ersten Ping keiner mehr kommt und {0}', { 0: game }) },
     'ping.offset_minutes': { max: Math.max(0, c.ping.interval_minutes - 1), reason: t('der Ping alle {0} min kommt', { 0: c.ping.interval_minutes }) },
     'ping.jitter_minutes': { max: Math.floor(c.ping.interval_minutes / 2), reason: t('der Ping alle {0} min kommt', { 0: c.ping.interval_minutes }) },
     'out_of_bounds.max_minutes': { max: d, reason: game },
     'exit.reveal_minutes_before_end': { max: d, reason: game },
-    'spectator.delay_minutes': { max: Math.max(0, d - 5), reason: t('Zuschauer sonst nichts sähen') },
   };
   // Nur Regeln prüfen, die im Spiel auch aktiv sind.
   const off: [boolean, string][] = [
     [c.hideout.enabled, 'hideout.'],
-    [c.exit.enabled, 'exit.'], [c.spectator.enabled, 'spectator.'],
+    [c.exit.enabled, 'exit.'],
   ];
   for (const [on, prefix] of off) if (!on) for (const k of Object.keys(out)) if (k.startsWith(prefix)) delete out[k];
   if (c.speedhunt.enabled) {

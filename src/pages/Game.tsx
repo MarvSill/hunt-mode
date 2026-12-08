@@ -29,6 +29,7 @@ import { validateConfig } from '../shared/validation';
 import Loader from '../components/Loader';
 import { t, lazy } from '../i18n';
 import Guide, { type GuideStep } from '../components/Guide';
+import InviteFriends from '../components/InviteFriends';
 
 const ASSIGNABLE: Role[] = ['offen', 'spieler', 'hunter', 'zuschauer'];
 const WISHABLE: Role[] = ['spieler', 'hunter', 'zuschauer'];
@@ -37,7 +38,7 @@ const WISHABLE: Role[] = ['spieler', 'hunter', 'zuschauer'];
 const LOBBY_GUIDE: GuideStep[] = lazy([
   { title: 'Fast geschafft!', text: 'Noch ein paar Schritte, dann kann es losgehen. Ich zeige sie dir der Reihe nach.' },
   { target: 'todo-0', title: 'Karte', text: 'Zeichne das Spielfeld und setze den Startpunkt (und die Fluchtpunkte). Die Karte führt dich Schritt für Schritt.' },
-  { target: 'todo-1', title: 'Freunde einladen', text: 'Teile den Code oder den Link. Wer ihn öffnet, ist im Spiel.' },
+  { target: 'todo-1', title: 'Freunde einladen', text: 'Lade deine Freunde oben mit einem Tippen ein, oder teile den Code oder den Link. Wer annimmt oder den Link öffnet, ist im Spiel.' },
   { target: 'todo-2', title: 'Rollen', text: 'Lege fest, wer Spieler und wer Hunter ist, oder tippe auf "Zufällig". Wähle auch deine eigene Rolle.' },
   { target: 'todo-3', title: 'Alle bereit', text: 'Jeder bestätigt in seiner App, dass er die Regeln gelesen hat.' },
   { target: 'start', title: 'Start', text: 'Sind alle Haken grün, startest du hier. Der Vorsprung beginnt, sobald alle den Sicherheitshinweis bestätigt haben.' },
@@ -225,6 +226,8 @@ export default function GamePage() {
           <button className="primary block" onClick={share}><Icon name="share" size={20} />{copied ? t('Link kopiert!') : t('Einladung teilen')}</button>
         </div>
       )}
+
+      {inLobby && isHost && hasField !== false && <InviteFriends gameId={game.id} inGame={roster.map((r) => r.user_id)} />}
 
       {inLobby && isHost && hasField !== false && (
         <div className="card">
