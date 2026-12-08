@@ -27,6 +27,14 @@ const RULES: Rule[] = [
   r('Die Hunter haben gerade den Standort eines Spielers bekommen.', 'Les hunters viennent de recevoir la position d’un joueur.', 'The hunters just received a player’s location.'),
   r('Kein Standort: {N}', 'Pas de position : $1', 'No location: $1'),
   r('Kein Ping: {N}', 'Pas de ping : $1', 'No ping: $1'),
+  // Freunde und Einladungen.
+  r('Niemand mit diesem Benutzernamen gefunden.', 'Personne trouvé avec ce nom d’utilisateur.', 'Nobody found with this username.'),
+  r('Das bist du selbst.', 'C’est toi-même.', 'That’s you.'),
+  r('Nur der Host kann einladen.', 'Seul l’hôte peut inviter.', 'Only the host can invite.'),
+  r('Einladen geht nur vor dem Start.', 'On ne peut inviter qu’avant le début.', 'You can only invite before the start.'),
+  r('Keine Einladung gefunden.', 'Aucune invitation trouvée.', 'No invitation found.'),
+  r('Du warst bei diesem Spiel nicht dabei.', 'Tu n’étais pas dans cette partie.', 'You weren’t in this game.'),
+  r('Das neue Spiel läuft schon.', 'La nouvelle partie a déjà commencé.', 'The new game is already running.'),
   // Nur für Zuschauer: Joker freigeschaltet und eingesetzt.
   r('{N} setzt Joker ein: Regeneration', '$1 utilise le joker Régénération', '$1 uses the Regeneration joker'),
   r('{N} setzt Joker ein: Hunter-Standorte', '$1 utilise le joker Position des hunters', '$1 uses the Hunter locations joker'),

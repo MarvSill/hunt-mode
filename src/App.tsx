@@ -7,6 +7,7 @@ import GamePage from './pages/Game';
 import HomePage from './pages/Home';
 import GroupPage from './pages/Group';
 import GroupsPage from './pages/Groups';
+import FriendsPage from './pages/Friends';
 import JoinPage from './pages/Join';
 import IntroPage, { introSeen } from './pages/Intro';
 import LanguageFirst from './pages/LanguageFirst';
@@ -32,7 +33,7 @@ export default function App() {
   const { loading, session, profile, hasEmergencyContact, recovering } = useAuth();
   const location = useLocation();
   // Untere Leiste nur auf den Hauptseiten; in Spiel, Karte und Erstellen stört sie.
-  const showNav = ['/', '/beitreten', '/gruppen', '/profil'].includes(location.pathname) || /^\/gruppen\//.test(location.pathname);
+  const showNav = ['/', '/beitreten', '/freunde', '/gruppen', '/profil'].includes(location.pathname) || /^\/gruppen\//.test(location.pathname);
   const [introDone, setIntroDone] = useState(introSeen);
   const [langDone, setLangDone] = useState(langChosen);
 
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/spiel/:id/regeln" element={<RulesPage />} />
         <Route path="/spiel/:id/karte" element={<MapEditorPage />} />
         <Route path="/spiel/:id/live" element={<PlayPage />} />
+        <Route path="/freunde" element={<FriendsPage />} />
         <Route path="/gruppen" element={<GroupsPage />} />
         <Route path="/gruppen/:id" element={<GroupPage />} />
         <Route path="/gruppe/:code" element={<GroupsPage />} />
@@ -82,6 +84,7 @@ export default function App() {
       {showNav && <nav className="nav">
         <NavLink to="/" end><Icon name="home" />{t('Start')}</NavLink>
         <NavLink to="/beitreten"><Icon name="join" />{t('Beitreten')}</NavLink>
+        <NavLink to="/freunde"><Icon name="friends" />{t('Freunde')}</NavLink>
         <NavLink to="/gruppen"><Icon name="users" />{t('Gruppen')}</NavLink>
         <NavLink to="/profil"><Icon name="user" />{t('Profil')}</NavLink>
       </nav>}

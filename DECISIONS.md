@@ -262,3 +262,6 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-08 Spieler sehen die Restzeit ihrer wirkenden Joker (Countdown auf der Karte und bei „Deine Joker“).
 - 2026-12-08 Blickrichtung des eigenen Standorts: Lichtkegel wie bei Karten-Apps; Kompass-Erlaubnis auf dem iPhone wird beim Antippen (Loslassen) gefragt; ohne Kompass beim Gehen die GPS-Richtung.
 - 2026-12-08 Zuschauer sehen zu jedem Buchstaben den echten Namen (Liste unter der Karte und in der Übersicht) und holen den Spielstand alle 2 s (alle anderen alle 5 s; Standorte werden alle 5 s gesendet).
+- 2026-12-08 Freunde: per Benutzername hinzufügen, die andere Person nimmt an (gegenseitige Anfrage = sofort Freunde). Neuer Reiter „Freunde“ unten.
+- 2026-12-08 Einladungen: Der Host lädt in der Lobby Freunde mit einem Tippen ein („Alle einladen“ möglich). Die Einladung erscheint auf der Startseite; Annehmen = direkt im Spiel, ohne Code. Nur vor dem Start, nur Freunde.
+- 2026-12-08 Nochmal spielen: „Gleich nochmal: alles gleich“ erstellt mit einem Tippen das neue Spiel mit gleichen Regeln, gleicher Karte und allen Leuten von vorher (mit ihrer Rolle, gleich „bereit“). Wer die Einstellungen zuerst ändern will, kann die gleichen Leute trotzdem übernehmen. Im Ergebnis sehen die anderen „Nächstes Spiel: zur Lobby“.
