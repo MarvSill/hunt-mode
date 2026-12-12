@@ -163,18 +163,18 @@ export function checkMap(i: MapCheckInput): MapIssue[] {
 
 /**
  * Empfohlene Fläche des Spielfelds in km² (Formel von Marvin, Runde 21):
- * Fläche = 1,5 km² × max(1, (Ping-Abstand ÷ 5 min)^1,14 × (Anzahl Pings ÷ 8)^0,5) × (Hunter ÷ 2)^0,3 × Fortbewegung (Formel v8)
+ * Fläche = 1,5 km² × max(1, (Ping-Abstand ÷ 5 min)^1,14 × (Pings pro Spieler ÷ 4)^0,5) × (Hunter ÷ 2)^0,3 × Fortbewegung (Formel v9)
  * - Doppelt so viele Hunter ergeben etwa 23 % mehr Fläche
- * - Anzahl Pings = Spieldauer ÷ Ping-Abstand
+ * - Pings pro Spieler = Spieldauer ÷ Ping-Abstand ÷ Anzahl Spieler: halb so viele Spieler in der halben Zeit ergeben gleich viel Fläche
  * - Fortbewegung: zu Fuss 1, Velo/Trottinett 2, ÖV 3 (das schnellste erlaubte Mittel zählt)
  * Ein langer Ping-Abstand heisst, die Spieler kommen weiter weg; mehr Pings heissen mehr Chancen für die Hunter.
  * Nur ein Richtwert: die passende Grösse hängt auch von der Umgebung ab.
  */
-export function recommendedFieldKm2(i: { pingMinutes: number; durationMinutes: number; hunters: number; motorized: boolean; bikes: boolean }): number {
+export function recommendedFieldKm2(i: { pingMinutes: number; durationMinutes: number; players: number; hunters: number; motorized: boolean; bikes: boolean }): number {
   const ping = Math.max(1, i.pingMinutes);
-  const pings = Math.max(1, i.durationMinutes / ping);
+  const pings = Math.max(1, i.durationMinutes / ping) / Math.max(1, i.players);
   const move = i.motorized ? 3 : i.bikes ? 2 : 1;
-  const time = Math.max(1, (ping / 5) ** 1.14 * (pings / 8) ** 0.5);
+  const time = Math.max(1, (ping / 5) ** 1.14 * (pings / 4) ** 0.5);
   return 1.5 * time * (Math.max(1, i.hunters) / 2) ** 0.3 * move;
 }
 

@@ -26,7 +26,7 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
   const [info, setInfo] = useState<TrackerInfo>({ status: 'aus', last: null, queued: 0, error: null, wakeLock: false, sentAt: null, sendError: null });
   const queue = useRef<Sample[]>([]);
   const lastSent = useRef(0);
-  const interval = useRef(1); // fix jede Sekunde
+  const interval = useRef(5); // alle 5 s
   const battery = useRef<number | null>(null);
   const sending = useRef(false);
   const latest = useRef<Sample | null>(null);
@@ -35,7 +35,7 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
   // Standort-Anfrage vom Server (Ping, Blitzjagd-Abfrage): sofort senden.
   useEffect(() => {
     if (kick > 0) {
-      interval.current = 1;
+      interval.current = 5;
       void flushRef.current?.(true);
     }
   }, [kick]);
@@ -81,9 +81,12 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
 
     async function flush(force = false) {
       if (sending.current || stopped) return;
-      const due = Date.now() - lastSent.current >= interval.current * 1000 - 200;
+      const due = Date.now() - lastSent.current >= interval.current * 1000 - 500;
       if (!force && !due) return;
       // Kein neuer GPS-Punkt (Gerät steht still): letzten Punkt als aktuell senden.
+      // Neuester Punkt immer dabei, auch wenn der Puffer nur alle 5 s einen aufnimmt.
+      const newest = queue.current[queue.current.length - 1];
+      if (newest && latest.current && latest.current.t > newest.t) queue.current.push(latest.current);
       if (queue.current.length === 0 && latest.current) queue.current.push({ ...latest.current, t: Date.now() });
       if (queue.current.length === 0) return;
       sending.current = true;
@@ -97,7 +100,7 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
         queue.current = [];
         lastSent.current = Date.now();
         if (res?.interval_s) interval.current = res.interval_s;
-        if (res?.request_now) interval.current = 1;
+        if (res?.request_now) interval.current = 5;
         setInfo((i) => ({ ...i, queued: 0, error: null, sentAt: Date.now(), sendError: null }));
       } catch (err) {
         // Offline: Punkte behalten und später senden (max. 200).
@@ -114,9 +117,9 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
     setInfo((i) => ({ ...i, status: 'warte' }));
     const onSample = (s: Sample) => {
       latest.current = s;
-      // Pro Sekunde höchstens ein Punkt im Puffer.
+      // Höchstens alle 5 s ein Punkt im Puffer.
       const lastQ = queue.current[queue.current.length - 1];
-      if (!lastQ || s.t - lastQ.t >= 1000) queue.current.push(s);
+      if (!lastQ || s.t - lastQ.t >= 5000) queue.current.push(s);
       setInfo((i) => ({ ...i, status: 'ok', last: s, queued: queue.current.length }));
       void flush();
     };
