@@ -126,7 +126,7 @@ describe('Validierung', () => {
     expect(validateConfig(defaultConfig(), { players: 3, hunters: 2 }).canStart).toBe(true);
   });
 
-  it('Blitzjagden haben kein Zeitlimit und keinen Zufalls-Auslöser', () => {
+  it('Blitzjagden: alte Einstellungen (feste Dauer, Zufalls-Auslöser) fallen weg', () => {
     const c = parseConfig({ speedhunt: { max_duration_minutes: 30, trigger_mode: 'random' } });
     expect('max_duration_minutes' in c.speedhunt).toBe(false);
     expect('trigger_mode' in c.speedhunt).toBe(false);

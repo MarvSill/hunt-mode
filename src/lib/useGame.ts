@@ -6,7 +6,12 @@ import { isNative } from './native';
 
 // Lädt game_state() und hält ihn aktuell: Realtime auf game_ticks (Änderungszähler),
 // dazu ein Client-Tick alle 15 s, falls pg_cron fehlt oder die Verbindung hängt.
-// Alle holen den Spielstand jede Sekunde (Standorte kommen ebenfalls jede Sekunde). Die Spiel-Engine wird nur alle 15 s angestossen.
+// Spieler und Hunter holen den Spielstand alle 5 s (so oft kommen neue Standorte), Zuschauer alle 2,5 s.
+// Meldet die Live-Verbindung eine Änderung, wird sofort geladen, aber nie öfter als alle 1,5 s.
+const EVERY_MS = 5000;
+const EVERY_SPECTATOR_MS = 2500;
+const MIN_GAP_MS = 1500;
+
 export function useGameState(gameId: string | undefined, onNew?: (n: Notification[]) => void) {
   const [state, setState] = useState<GameState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -14,6 +19,8 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
   const lastNote = useRef<number | null>(null);
   const inflight = useRef(false);
   const again = useRef(false);
+  const loadedAt = useRef(0);
+  const every = useRef(EVERY_MS);
   const onNewRef = useRef(onNew);
   onNewRef.current = onNew;
 
@@ -28,6 +35,7 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
       const t0 = Date.now();
       const s = await api.state(gameId);
       const t1 = Date.now();
+      every.current = s.me.role === 'zuschauer' ? EVERY_SPECTATOR_MS : EVERY_MS;
       // Meldungen vom Server in der eingestellten Sprache anzeigen.
       s.notifications = s.notifications.map((n) => ({ ...n, title: translateServer(n.title), body: translateServer(n.body) }));
       s.game.pause_reason = translateServer(s.game.pause_reason);
@@ -45,6 +53,7 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
       setError(errorText(err));
     } finally {
       inflight.current = false;
+      loadedAt.current = Date.now();
       if (again.current) {
         again.current = false;
         setTimeout(() => void load(), 300);
@@ -61,7 +70,7 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
       timer = setTimeout(() => {
         timer = null;
         void load();
-      }, 300);
+      }, Math.max(300, loadedAt.current + MIN_GAP_MS - Date.now()));
     };
     const channel = db()
       .channel(`game:${gameId}`)
@@ -69,15 +78,15 @@ export function useGameState(gameId: string | undefined, onNew?: (n: Notificatio
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `game_id=eq.${gameId}` }, throttled)
       .subscribe();
     // Handy-App: auch im Hintergrund weiter nachschauen, damit Ping-Alarme ankommen (die Live-Verbindung schläft dort oft ein).
-    // Jede Sekunde den Spielstand holen (läuft noch eine Abfrage, wird diese Runde ausgelassen); den Spieltakt nur alle 15 s anstossen.
+    // Nur laden, wenn der letzte Stand alt genug ist (auch Live-Änderungen zählen); den Spieltakt alle 15 s anstossen.
     let lastTick = Date.now();
     const tick = setInterval(() => {
       if (document.visibilityState !== 'visible' && !isNative) return;
       if (Date.now() - lastTick >= 15000) {
         lastTick = Date.now();
         void api.tick(gameId).then(load, () => void load());
-      } else if (!inflight.current) void load();
-    }, 1000);
+      } else if (!inflight.current && Date.now() - loadedAt.current >= every.current) void load();
+    }, 500);
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };

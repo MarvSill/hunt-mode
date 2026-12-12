@@ -88,14 +88,19 @@ describe('Fluchtpunkt automatisch verschieben', () => {
   });
 
   it('empfiehlt die Fläche nach der Formel', () => {
-    // 5 min Abstand, 8 Pings (40 min), 2 Hunter, zu Fuss: genau 1,5 km²
-    expect(recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 40, hunters: 2, motorized: false, bikes: false })).toBeCloseTo(1.5, 5);
+    // 5 min Abstand, 8 Pings (40 min), 2 Spieler, 2 Hunter, zu Fuss: genau 1,5 km²
+    expect(recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 40, players: 2, hunters: 2, motorized: false, bikes: false })).toBeCloseTo(1.5, 5);
     // Viermal so viele Pings ergeben die doppelte Fläche
-    expect(recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 160, hunters: 2, motorized: false, bikes: false })).toBeCloseTo(3, 5);
+    expect(recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 160, players: 2, hunters: 2, motorized: false, bikes: false })).toBeCloseTo(3, 5);
     // ÖV erlaubt: dreimal so gross
-    expect(recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 40, hunters: 2, motorized: true, bikes: true })).toBeCloseTo(4.5, 5);
+    expect(recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 40, players: 2, hunters: 2, motorized: true, bikes: true })).toBeCloseTo(4.5, 5);
     // Zeitfaktor mindestens 1: kurzes Spiel ergibt nie weniger als 1,5 km² (zu Fuss, 2 Hunter)
-    expect(recommendedFieldKm2({ pingMinutes: 2, durationMinutes: 10, hunters: 2, motorized: false, bikes: false })).toBeCloseTo(1.5, 5);
+    expect(recommendedFieldKm2({ pingMinutes: 2, durationMinutes: 10, players: 2, hunters: 2, motorized: false, bikes: false })).toBeCloseTo(1.5, 5);
+    // Gleiche Zeit pro Spieler = gleiche Fläche: 2 Spieler in 1 h wie 1 Spieler in 30 min (3 Hunter)
+    const two = recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 60, players: 2, hunters: 3, motorized: false, bikes: false });
+    const one = recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 30, players: 1, hunters: 3, motorized: false, bikes: false });
+    expect(two).toBeCloseTo(2.07, 2);
+    expect(one).toBeCloseTo(two, 5);
     expect(areaKm2(rectWithArea([8.5, 47.3], 3))).toBeCloseTo(3, 1);
   });
 });

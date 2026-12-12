@@ -126,6 +126,8 @@ export const gameConfigSchema = z.object({
         .default([2])
         .describe('Blitzjagden im ganzen Spiel'),
       queries: int(3, 1, 20, 'Abfragen pro Blitzjagd'),
+      // 0 = automatisch: 2 × Ping-Abstand (siehe blitz.ts)
+      max_minutes: int(0, 0, 1440, 'Höchstdauer (min, 0 = 2 × Ping-Abstand)'),
       query_min_gap_minutes: int(0, 0, 60, 'Mindestabstand Abfragen (min)'),
       min_minutes_after_silent_ping: int(0, 0, 120, 'Abstand zum letzten Ping (min)'),
       early_start_policy: choice(

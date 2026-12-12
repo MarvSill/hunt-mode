@@ -8,6 +8,7 @@ import { api, clock, countdown, ITEM_LABELS, SOURCE_LABELS, type MapFeature, typ
 import { errorText } from '../lib/supabase';
 import { useTracker } from '../lib/tracker';
 import { useGameState, useNow } from '../lib/useGame';
+import { calibrateCompass, getCompass, useCompass } from '../lib/compass';
 import { alarmKindOf, ring, unlockAudio, vibrate, VIBRATION } from '../lib/alarm';
 import AlarmSettingsBox from './AlarmSettings';
 import Chat from './Chat';
@@ -76,49 +77,6 @@ const ME_COLOR = '#ff3b30';
 const SILENT_FOR_PLAYERS = ['ping', 'speedhunt_start', 'speedhunt_query'];
 function silentFor(role: string | undefined, kind: string) {
   return role === 'spieler' && SILENT_FOR_PLAYERS.includes(kind);
-}
-
-/** Blickrichtung des Handys (Kompass) in Grad ab Norden, für den eigenen Punkt auf der Karte. */
-function useHeading(on: boolean): number | null {
-  const [h, setH] = useState<number | null>(null);
-  useEffect(() => {
-    if (!on) return;
-    let last = 0;
-    let lastVal = -999;
-    const handle = (e: DeviceOrientationEvent & { webkitCompassHeading?: number }) => {
-      const v = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : e.absolute && e.alpha != null ? 360 - e.alpha : null;
-      if (v == null || Number.isNaN(v)) return;
-      const t = Date.now();
-      const diff = Math.abs(((v - lastVal + 540) % 360) - 180);
-      if (t - last < 250 || diff < 6) return;
-      last = t;
-      lastVal = v;
-      setH(Math.round(v));
-    };
-    const absolute = 'ondeviceorientationabsolute' in window;
-    const ev = absolute ? 'deviceorientationabsolute' : 'deviceorientation';
-    window.addEventListener(ev, handle as EventListener);
-    // iPhone: der Kompass braucht einmal eine Erlaubnis, die nur nach einem echten Antippen gefragt werden darf.
-    // iOS zählt dafür erst das Loslassen (touchend/click), nicht das Berühren. Bis es klappt, bei jedem Antippen erneut.
-    const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    const needsAsk = typeof D?.requestPermission === 'function';
-    const ask = () => {
-      void D.requestPermission!().then((r) => { if (r === 'granted' || r === 'denied') stopAsking(); }, () => undefined);
-    };
-    const stopAsking = () => {
-      document.removeEventListener('touchend', ask);
-      document.removeEventListener('click', ask);
-    };
-    if (needsAsk) {
-      document.addEventListener('touchend', ask);
-      document.addEventListener('click', ask);
-    }
-    return () => {
-      window.removeEventListener(ev, handle as EventListener);
-      stopAsking();
-    };
-  }, [on]);
-  return h;
 }
 
 /** Hinweise beim ersten Spiel als Spieler. */
@@ -259,12 +217,16 @@ export default function PlayPage() {
   const closeTips = () => { setTipsDone((d) => ({ ...d, [tipKey]: true })); try { localStorage.setItem(tipKey, '1'); } catch { /* egal */ } };
   const [pauseReason, setPauseReason] = useState('');
   const tracker = useTracker(id, tracking, kick);
-  const compass = useHeading(tracking);
-  // Blickrichtung: Kompass; ohne Kompass beim Gehen die GPS-Laufrichtung.
+  const hasCompass = useCompass(tracking);
+  // Blickrichtung: Kompass (dreht die Karte selbst nach); ohne Kompass beim Gehen die GPS-Laufrichtung.
   const gpsDir = tracker.last && (tracker.last.speed ?? 0) > 0.8 && tracker.last.heading != null && Number.isFinite(tracker.last.heading) ? Math.round(tracker.last.heading) : null;
-  const heading = compass ?? gpsDir;
+  const heading = hasCompass ? getCompass() : gpsDir;
+  useEffect(() => { if (gpsDir != null) calibrateCompass(gpsDir); }, [gpsDir]);
   const mapSettings = useMapSettings();
-  const pos = tracker.last ? { lat: tracker.last.lat, lng: tracker.last.lng } : null;
+  const lat = tracker.last?.lat, lng = tracker.last?.lng;
+  const pos = useMemo(() => (lat != null && lng != null ? { lat, lng } : null), [lat, lng]);
+  // Pings verblassen langsam: dafür reicht alle 30 s, nicht jede Sekunde.
+  const fadeNow = Math.floor(now / 30000) * 30000;
   // Handy-App im Hintergrund: nach jedem gesendeten Standort auch den Spielstand holen (neue Pings und Meldungen).
   useEffect(() => {
     if (isNative && tracker.sentAt && document.visibilityState !== 'visible') void reload();
@@ -350,7 +312,7 @@ export default function PlayPage() {
         const nr = first + i + 1;
         const isLast = nr === pings.length;
         const blitz = p.source === 'speedhunt';
-        const age = now - new Date(p.at).getTime();
+        const age = fadeNow - new Date(p.at).getTime();
         const label = `${t('Ping {0}', { 0: `${tag}${nr}` })} · ${nameOf(s, pid)} · ${SOURCE_LABELS[p.source] ?? p.source}${p.n ? ` ${p.n}` : ''} · ${clock(p.at)}${p.stale_seconds ? t(' ({0} min alt)', { 0: Math.round(p.stale_seconds / 60) }) : ''}${p.is_fake ? t(' · FAKE') : ''}`;
         list.push({
           id: p.id, lat: p.lat!, lng: p.lng!, color: colorFor(s, pid), label, kind: 'ping', accuracy: p.accuracy_m,
@@ -363,7 +325,8 @@ export default function PlayPage() {
       const isMe = x.participant_id === s.me.id;
       const pp = s.participants.find((q) => q.id === x.participant_id);
       list.push({
-        id: `pos${x.participant_id}`, lat: x.lat, lng: x.lng, accuracy: x.accuracy_m,
+        // Eigener Punkt: direkt vom GPS des Handys, nicht erst über den Server.
+        id: `pos${x.participant_id}`, lat: isMe && pos ? pos.lat : x.lat, lng: isMe && pos ? pos.lng : x.lng, accuracy: x.accuracy_m,
         color: isMe ? ME_COLOR : colorFor(s, x.participant_id), kind: isMe ? 'me' : pp?.role === 'spieler' ? 'player' : 'hunter',
         label: `${isMe ? t('Du') : spectator && pp?.tag ? `${pp.tag} · ${pp.name}` : pp?.tag ?? pp?.name ?? '?'}${x.live && !isMe && !spectator ? t(' (LIVE)') : ''}${spectator ? ` · ${speedText(x.speed_mps)}` : ''} · ${clock(x.at)}`,
         pulse: x.live && tf && !isMe, text: pp?.tag ?? undefined, heading: !isMe && spectator && x.heading != null ? x.heading : isMe ? heading ?? undefined : undefined,
@@ -384,7 +347,7 @@ export default function PlayPage() {
       if (e.lat != null && e.lng != null) list.push({ id: `e${e.id}`, lat: e.lat, lng: e.lng, color: '#ff0000', kind: 'emergency', label: t('NOTFALL {0}', { 0: nameOf(s, e.participant_id) }), pulse: true });
     }
     return list;
-  }, [s, now, pos, role, tracker.last?.acc, pingCount, othersHidden, heading]);
+  }, [s, fadeNow, pos, role, tracker.last?.acc, pingCount, othersHidden, hasCompass, gpsDir]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!s) {
     return (
@@ -518,7 +481,8 @@ export default function PlayPage() {
               // Was rund um die Karte gehört: kleine Karte = über und unter der Karte, grosse Karte = auf der Karte.
               const next = role === 'spieler' ? s.me.next_ping_at : s.next_silent_ping_at;
               const showPing = !!next && !g.paused && g.status !== 'vorsprung' && !(role === 'spieler' && !['aktiv', 'ausserhalb'].includes(s.me.state));
-              const blitzRunning = s.speedhunts.some((x) => x.status === 'laeuft');
+              const blitzNow = s.speedhunts.filter((x) => x.status === 'laeuft');
+              const blitzEnd = blitzNow.map((x) => x.deadline_at).filter((x): x is string => !!x).sort().pop();
               const info = (
                 <>
                   {myTag && <span data-guide="me" className={`map-chip me ${role === 'spieler' ? 'spieler' : 'hunter'}`} style={role === 'spieler' ? { background: colorFor(s, s.me.id), borderColor: colorFor(s, s.me.id) } : undefined}>{t('Du: {0}', { 0: myTag })}</span>}
@@ -536,7 +500,7 @@ export default function PlayPage() {
                   {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
                     <span className="map-chip" title={t('Dann wird das Spielfeld kleiner (die neue Grenze ist gestrichelt).')}>🎯 {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
                   )}
-                  {blitzRunning && <span className="map-chip red pulse">⚡ {t('Blitzjagd läuft')}{role === 'zuschauer' ? ` · ${s.speedhunts.filter((x) => x.status === 'laeuft').map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
+                  {blitzNow.length > 0 && <span className="map-chip red pulse">⚡ {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
                   {role === 'zuschauer' && <span className="map-chip">👁 {t('Zuschauer · alles live')}</span>}
                   {role === 'spieler' && s.me.state === 'ausserhalb' && <span className="map-chip red pulse">{t('Zurück ins Spielfeld!')}</span>}
                 </>
@@ -572,7 +536,7 @@ export default function PlayPage() {
               const playerActive = role === 'spieler' && ['aktiv', 'ausserhalb'].includes(s.me.state);
               const actions = (
                 <>
-                  {role === 'hunter' && <SpeedhuntButtons s={s} act={act} onOpen={() => setBlitzOpen(true)} />}
+                  {role === 'hunter' && <SpeedhuntButtons s={s} now={now} act={act} onOpen={() => setBlitzOpen(true)} />}
                   {role === 'hunter' && fullMap && <button type="button" className="map-chip big" onClick={() => setSheet('fangen')}>🤚 {t('Fangen')}</button>}
                   {playerActive && fullMap && g.config.joker.enabled && <button type="button" className="map-chip big" onClick={() => setSheet('joker')}>🃏 {t('Joker')}{s.me.inventory.length > 0 ? ` (${s.me.inventory.length})` : ''}</button>}
                 </>

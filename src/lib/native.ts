@@ -22,7 +22,7 @@ export async function watchNative(onFix: (f: NativeFix) => void, onError: (code:
       requestPermissions: true,
       stale: false,
       // Schon ab 1 m Bewegung ein neuer Punkt, damit der Standort jede Sekunde aktuell ist (zu Fuss ca. 1,4 m pro Sekunde).
-      distanceFilter: 1,
+      distanceFilter: 5,
     },
     (loc, err) => {
       if (err) {
