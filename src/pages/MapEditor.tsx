@@ -547,7 +547,7 @@ export default function MapEditorPage() {
     if (p.kind === 'spielfeld' && config) {
       const rec = recommendedFieldKm2({
         pingMinutes: config.ping.interval_minutes, durationMinutes: config.game.duration_minutes,
-        hunters: config.roles.hunters_max, motorized: config.transport.motorized_allowed, bikes: config.transport.bikes_allowed,
+        players: config.roles.players_max, hunters: config.roles.hunters_max, motorized: config.transport.motorized_allowed, bikes: config.transport.bikes_allowed,
       });
       setMsg({ ok: true, text: t('Dein Spielfeld: {0} (empfohlen etwa {1}). Mit + / − kannst du es anpassen.', { 0: kmText(areaKm2(asArea(f))), 1: kmText(rec) }) });
     }
@@ -932,7 +932,7 @@ export default function MapEditorPage() {
   const has = (k: ZoneKind) => features.some((f) => f.properties.kind === k);
   const recKm2 = recommendedFieldKm2({
     pingMinutes: config.ping.interval_minutes, durationMinutes: config.game.duration_minutes,
-    hunters: config.roles.hunters_max,
+    players: config.roles.players_max, hunters: config.roles.hunters_max,
     motorized: config.transport.motorized_allowed, bikes: config.transport.bikes_allowed,
   });
   const issues = checkMap({

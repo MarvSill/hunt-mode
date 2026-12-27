@@ -13,6 +13,7 @@ import { resolveStyle, setMapSettings, useMapSettings } from '../lib/mapStyle';
 import MapStylePicker from './MapStylePicker';
 import { t } from '../i18n';
 import { esc } from './leafletZones';
+import { getCompass, onCompass } from '../lib/compass';
 
 export interface Marker {
   id: string;
@@ -101,23 +102,35 @@ function hatchImage(): ImageData {
   return g.getImageData(0, 0, s, s);
 }
 
+/** Eigener Punkt: sauberer Kreis, darunter ein weicher Lichtkegel in Blickrichtung, der in der Kreismitte beginnt. */
+function meEl(m: Marker): HTMLElement {
+  const d = document.createElement('div');
+  d.className = 'hm-me';
+  d.title = m.label;
+  d.style.setProperty('--c', m.color);
+  d.innerHTML = `${m.heading != null ? `<svg class="hm-beam" viewBox="-60 -60 120 120" aria-hidden="true">
+    <defs><radialGradient id="hm-beam-g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="58">
+      <stop offset="0" stop-color="${m.color}" stop-opacity=".7"/><stop offset=".4" stop-color="${m.color}" stop-opacity=".45"/><stop offset="1" stop-color="${m.color}" stop-opacity="0"/>
+    </radialGradient></defs><path d="M0,0 L-27.2,-51.2 A58,58 0 0 1 27.2,-51.2 Z" fill="url(#hm-beam-g)"/></svg>` : ''}<span class="hm-me-dot"></span>`;
+  d.lastElementChild!.textContent = m.text ?? '';
+  return d;
+}
+
+/** Alles, was das Aussehen eines Markers bestimmt. Bleibt es gleich, wird der Marker nur verschoben statt neu gebaut. */
+const markerSig = (m: Marker) => [m.kind, m.color, m.text, m.ring, m.pulse, m.heading != null, Math.round((m.opacity ?? 1) * 20)].join('|');
+const popupText = (m: Marker) => esc(m.popup ? `${m.label} · ${m.popup}` : m.label);
+
 function markerEl(m: Marker): HTMLElement {
+  if (m.kind === 'me') return meEl(m);
   const d = document.createElement('div');
   const ping = m.kind === 'ping' || m.kind === 'fake';
   // Mit Nummer etwas grösser, damit sie gut lesbar ist; Pings als abgerundete Raute, Personen rund.
-  const size = m.text ? (m.text.length > 2 ? 30 : 26) : ping ? 16 : m.kind === 'me' ? 20 : 18;
+  const size = m.text ? (m.text.length > 2 ? 30 : 26) : ping ? 16 : 18;
   d.className = `hm-mk${m.pulse ? ' pulse' : ''}${m.kind === 'emergency' ? ' sos' : ''}${m.text ? ' num' : ''}${ping ? ' ping' : ''}`;
   d.style.cssText = `width:${size}px;height:${size}px;background:${m.color};opacity:${m.opacity ?? 1};border-radius:${ping ? (m.text ? '8px' : '3px') : '50%'};${ping && !m.text ? 'transform:rotate(45deg);' : ''}`;
   if (m.ring) d.style.boxShadow = `0 0 0 2px #fff, 0 0 0 6px ${m.ring}, 0 3px 8px rgba(0,0,0,.45)`;
   if (m.text) d.textContent = m.text;
   d.title = m.label;
-  if (m.kind === 'me' && m.heading != null) {
-    // Blickrichtung: Kegel vor dem Punkt; der Marker dreht mit der Karte, also zeigt der Kegel immer richtig.
-    const h = document.createElement('span');
-    h.className = 'hm-heading';
-    h.style.transform = `rotate(${m.heading}deg)`;
-    d.appendChild(h);
-  }
   if (!ping || !m.text) return d;
   // Ping mit Nummer: Kartennadel, deren Spitze genau auf den Ort zeigt.
   const pin = pinElement(m.color, m.text, m.ring, m.opacity ?? 1);
@@ -234,7 +247,10 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const ready = useRef(false);
-  const htmlMarkers = useRef<maplibregl.Marker[]>([]);
+  const htmlMarkers = useRef(new Map<string, { mk: maplibregl.Marker; sig: string; text: string; lat: number; lng: number }>());
+  const drawnLayers = useRef('');
+  /** Lichtkegel: Richtung ab Norden und der Winkel, auf dem er gerade steht (fortlaufend, damit er immer den kurzen Weg dreht). */
+  const beam = useRef({ deg: 0, shown: 0 });
   const zoneMarkers = useRef<maplibregl.Marker[]>([]);
   const clickRef = useRef(onClick);
   clickRef.current = onClick;
@@ -303,27 +319,62 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
       m.jumpTo({ center: [list[0].lng, list[0].lat], zoom: 15 });
       centered.current = true;
     }
-    (m.getSource('hm-lines') as GeoJSONSource | undefined)?.setData({
-      type: 'FeatureCollection',
-      features: (ls ?? []).filter((l) => l.points.length > 1).map((l) => ({
-        type: 'Feature', properties: { color: l.color }, geometry: { type: 'LineString', coordinates: l.points.map(([la, ln]) => [ln, la]) },
-      })),
-    });
-    (m.getSource('hm-acc') as GeoJSONSource | undefined)?.setData({
-      type: 'FeatureCollection',
-      features: list.filter((x) => x.accuracy && (x.accuracy > 15 || x.kind === 'hotel') && ['me', 'player', 'hunter', 'hotel'].includes(x.kind))
-        .map((x) => ({ ...circle([x.lng, x.lat], (x.accuracy ?? 0) / 1000, { steps: 40 }), properties: { color: x.color } })),
-    });
-    for (const mk of htmlMarkers.current) mk.remove();
-    htmlMarkers.current = list.map((x) => {
+    const people = list.filter((x) => x.accuracy && (x.accuracy > 15 || x.kind === 'hotel') && ['me', 'player', 'hunter', 'hotel'].includes(x.kind));
+    const layers = JSON.stringify([ls ?? [], people.map((x) => [x.lng, x.lat, x.accuracy, x.color])]);
+    if (layers !== drawnLayers.current) {
+      drawnLayers.current = layers;
+      (m.getSource('hm-lines') as GeoJSONSource | undefined)?.setData({
+        type: 'FeatureCollection',
+        features: (ls ?? []).filter((l) => l.points.length > 1).map((l) => ({
+          type: 'Feature', properties: { color: l.color }, geometry: { type: 'LineString', coordinates: l.points.map(([la, ln]) => [ln, la]) },
+        })),
+      });
+      (m.getSource('hm-acc') as GeoJSONSource | undefined)?.setData({
+        type: 'FeatureCollection',
+        features: people.map((x) => ({ ...circle([x.lng, x.lat], (x.accuracy ?? 0) / 1000, { steps: 40 }), properties: { color: x.color } })),
+      });
+    }
+    // Nur ändern, was sich geändert hat: alle Marker jedes Mal neu zu bauen, liess die Karte ruckeln.
+    const drawn = htmlMarkers.current;
+    const keep = new Set<string>();
+    for (const x of list) {
+      const id = keep.has(x.id) ? `${x.id}#${keep.size}` : x.id;
+      keep.add(id);
+      const sig = markerSig(x);
+      const text = popupText(x);
+      const old = drawn.get(id);
+      if (old && old.sig === sig) {
+        if (old.lat !== x.lat || old.lng !== x.lng) old.mk.setLngLat([x.lng, x.lat]);
+        if (old.text !== text) {
+          old.mk.getPopup()?.setHTML(text);
+          old.mk.getElement().title = x.label;
+        }
+        Object.assign(old, { text, lat: x.lat, lng: x.lng });
+        continue;
+      }
+      old?.mk.remove();
       const pin = (x.kind === 'ping' || x.kind === 'fake') && !!x.text;
-      const mk = new maplibregl.Marker({ element: markerEl(x), anchor: pin ? 'bottom' : 'center', offset: pin ? [0, PIN_TIP_OFFSET] : [0, 0], rotationAlignment: x.kind === 'me' && x.heading != null ? 'map' : 'auto' }).setLngLat([x.lng, x.lat])
-        .setPopup(new maplibregl.Popup({ offset: pin ? 38 : 12, closeButton: false }).setHTML(esc(x.popup ? `${x.label} · ${x.popup}` : x.label)))
+      const mk = new maplibregl.Marker({ element: markerEl(x), anchor: pin ? 'bottom' : 'center', offset: pin ? [0, PIN_TIP_OFFSET] : [0, 0] }).setLngLat([x.lng, x.lat])
+        .setPopup(new maplibregl.Popup({ offset: pin ? 38 : 12, closeButton: false }).setHTML(text))
         .addTo(m);
       if (x.kind === 'me') mk.getElement().style.zIndex = '5';
-      return mk;
-    });
+      drawn.set(id, { mk, sig, text, lat: x.lat, lng: x.lng });
+    }
+    for (const [id, old] of drawn) if (!keep.has(id)) { old.mk.remove(); drawn.delete(id); }
+    const me = list.find((x) => x.kind === 'me' && x.heading != null);
+    if (me) turnBeam(getCompass() ?? me.heading!);
   }
+
+  /** Lichtkegel des eigenen Punkts drehen (Blickrichtung minus Drehung der Karte). */
+  function turnBeam(deg = beam.current.deg) {
+    const b = beam.current;
+    b.deg = deg;
+    const want = deg - (map.current?.getBearing() ?? 0);
+    b.shown += (((want - b.shown) % 360) + 540) % 360 - 180;
+    const svg = el.current?.querySelector<SVGElement>('.hm-beam');
+    if (svg) svg.style.transform = `rotate(${b.shown}deg)`;
+  }
+  useEffect(() => onCompass((d) => turnBeam(d)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Karte anlegen
   useEffect(() => {
@@ -345,9 +396,11 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
     m.on('click', (e) => clickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     // Häuser in 3D, sobald die Karte geneigt ist (zwei Finger nach oben schieben).
     m.on('pitchend', () => { if (ready.current) setBuildingsVisible(m, m.getPitch() > 5); });
+    m.on('rotate', () => turnBeam());
     m.on('style.load', () => {
       addOverlays(m, resolveStyle(settingsRef.current.style).dark, settingsRef.current.tilt);
       ready.current = true;
+      drawnLayers.current = '';
       setStyleVer((v) => v + 1);
       drawZones();
       drawMarkers();
@@ -369,6 +422,7 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
     return () => {
       ro.disconnect();
       m.remove();
+      htmlMarkers.current.clear();
       map.current = null;
       setMapObj(null);
       ready.current = false;

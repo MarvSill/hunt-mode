@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { JOKER_TYPES, type GameConfig } from '../shared/config';
 import { QUICK_HELP, SETTING_HELP } from '../shared/help';
 import { optionLabel } from '../shared/schemaMeta';
+import { autoBlitzMinutes, blitzMinutes, recommendedQueries, withPingInterval } from '../shared/blitz';
 import { huntMinutes, timeLimits } from '../shared/timeRules';
 import Icon from './Icon';
 import Info from './Info';
@@ -87,13 +88,13 @@ export default function QuickSettings({ config, onChange }: Props) {
 
       <Box title={t('Pings')} icon="📍" summary={t('alle {0}', { 0: formatMinutes(config.ping.interval_minutes) })} info={SETTING_HELP.pings}>
         <Duration label={t('Ping alle')} value={config.ping.interval_minutes} min={1} max={lim('ping.interval_minutes', 720)}
-          onChange={(v) => set('ping', 'interval_minutes', v)} />
+          onChange={(v) => onChange(withPingInterval(config, v))} />
         <div className="muted small">{t('Sobald der Vorsprung vorbei ist, kommt sofort der erste Ping. Danach im eingestellten Abstand.')}</div>
         <Toggle label={t('Hunter sehen, wann der nächste Ping kommt')} value={config.ping.reveal_schedule_to_taskforce}
           onChange={(v) => set('ping', 'reveal_schedule_to_taskforce', v)} />
       </Box>
 
-      <Box title={t('Blitzjagd')} icon="⚡" summary={config.speedhunt.enabled ? t('{0} im Spiel · {1} Abfragen', { 0: config.speedhunt.quota_per_day[0] ?? 0, 1: config.speedhunt.queries }) : t('aus')} info={SETTING_HELP.speedhunt}>
+      <Box title={t('Blitzjagd')} icon="⚡" summary={config.speedhunt.enabled ? t('{0} im Spiel · {1} Abfragen · max. {2}', { 0: config.speedhunt.quota_per_day[0] ?? 0, 1: config.speedhunt.queries, 2: formatMinutes(blitzMinutes(config)) }) : t('aus')} info={SETTING_HELP.speedhunt}>
         <Toggle label={t('Blitzjagden erlaubt')} value={config.speedhunt.enabled} onChange={(v) => set('speedhunt', 'enabled', v)} />
         {config.speedhunt.enabled && (
           <>
@@ -101,7 +102,20 @@ export default function QuickSettings({ config, onChange }: Props) {
               onChange={(v) => set('speedhunt', 'quota_per_day', [v])} />
             <Stepper label={t('Standort-Abfragen pro Blitzjagd')} value={config.speedhunt.queries} min={1} max={20}
               onChange={(v) => set('speedhunt', 'queries', v)} />
-            <div className="muted small">{t('Blitzjagden starten nur die Hunter. Eine Blitzjagd hat kein Zeitlimit: sie endet, wenn alle Abfragen gemacht sind oder das Ziel gefangen ist.')}</div>
+            <Duration label={t('Höchstdauer einer Blitzjagd')} value={blitzMinutes(config)} min={1} max={1440}
+              onChange={(v) => set('speedhunt', 'max_minutes', v === autoBlitzMinutes(config.ping.interval_minutes) ? 0 : v)} />
+            <div className="row" style={{ gap: 8 }}>
+              <span className="muted small spacer">{t('Empfohlen bei Pings alle {0}: {1} Abfragen, höchstens {2}.', { 0: formatMinutes(config.ping.interval_minutes), 1: recommendedQueries(config.ping.interval_minutes), 2: formatMinutes(autoBlitzMinutes(config.ping.interval_minutes)) })}</span>
+              {(config.speedhunt.max_minutes !== 0 || config.speedhunt.queries !== recommendedQueries(config.ping.interval_minutes)) && (
+                <button type="button" className="small" onClick={() => {
+                  const next = structuredClone(config);
+                  next.speedhunt.max_minutes = 0;
+                  next.speedhunt.queries = recommendedQueries(config.ping.interval_minutes);
+                  onChange(next);
+                }}>{t('Übernehmen')}</button>
+              )}
+            </div>
+            <div className="muted small">{t('Blitzjagden starten nur die Hunter. Ist die Zeit vorbei, verfallen die übrigen Abfragen.')}</div>
           </>
         )}
       </Box>

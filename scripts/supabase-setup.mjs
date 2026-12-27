@@ -138,9 +138,23 @@ async function publicKey(ref) {
   return k.api_key;
 }
 
+/** Belegter Speicher im Protokoll der Veröffentlichung (nur Grössen, keine Inhalte). */
+async function logSize(ref) {
+  try {
+    const [{ total }] = await query(ref, 'select pg_database_size(current_database())::bigint as total');
+    const tables = await query(ref, `select relname, pg_total_relation_size(relid)::bigint as bytes, n_live_tup as zeilen
+      from pg_stat_user_tables order by 2 desc limit 8`);
+    const mb = (b) => `${(Number(b) / 1024 / 1024).toFixed(1)} MB`;
+    console.log(`Datenbank belegt ${mb(total)}. Grösste Tabellen: ${tables.map((t) => `${t.relname} ${mb(t.bytes)} (${t.zeilen})`).join(', ')}`);
+  } catch (err) {
+    console.log(`Speicher konnte nicht gelesen werden: ${err.message}`);
+  }
+}
+
 const ref = await findOrCreateProject();
 await waitReady(ref);
 await migrate(ref);
+await logSize(ref);
 await configureAuth(ref);
 const url = `https://${ref}.supabase.co`;
 const key = await publicKey(ref);
