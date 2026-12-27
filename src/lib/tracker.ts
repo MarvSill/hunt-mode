@@ -99,7 +99,8 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
         })));
         queue.current = [];
         lastSent.current = Date.now();
-        if (res?.interval_s) interval.current = res.interval_s;
+        // Nie öfter als alle 5 s, auch wenn ein älterer Server weniger verlangt.
+        if (res?.interval_s) interval.current = Math.max(5, res.interval_s);
         if (res?.request_now) interval.current = 5;
         setInfo((i) => ({ ...i, queued: 0, error: null, sentAt: Date.now(), sendError: null }));
       } catch (err) {
