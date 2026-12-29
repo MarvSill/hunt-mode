@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import { useAuth } from '../lib/auth';
 import { STATUS_LABELS, deleteGame, joinGame, myGames, type Game } from '../lib/games';
 import { errorText } from '../lib/supabase';
+import VersionTag from '../components/VersionTag';
 import UpdateBox from '../components/UpdateBox';
 import ReplayAsk from '../components/ReplayAsk';
 import { myFriends, myInvites, respondInvite, type Invite } from '../lib/friends';
@@ -164,6 +165,7 @@ export default function HomePage() {
           ))}
         </>
       )}
+      <VersionTag />
     </div>
   );
 }

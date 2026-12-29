@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import { clearDraft, useDraft } from '../lib/draft';
 import { appUrl, db, errorText } from '../lib/supabase';
 import { t } from '../i18n';
+import VersionTag from '../components/VersionTag';
 import LanguagePicker from '../components/LanguagePicker';
 
 type Mode = 'login' | 'register' | 'forgot';
@@ -115,6 +116,7 @@ export default function LoginPage() {
       <p className="muted small" style={{ textAlign: 'center' }}>
         <Link to="/hilfe">{t('So funktioniert’s')}</Link> · <Link to="/datenschutz">{t('Datenschutz')}</Link>
       </p>
+      <VersionTag />
     </div>
   );
 }

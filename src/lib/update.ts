@@ -6,9 +6,9 @@ export const APK_URL = 'https://github.com/MarvSill/hunt-mode/releases/download/
 const RELEASE_API = 'https://api.github.com/repos/MarvSill/hunt-mode/releases/tags/android-app';
 const RECHECK_MS = 30 * 60_000;
 
-/** Nummer der bereitgestellten Version aus dem Beschrieb, z. B. „Version 1.0.78 (2026-12-27)“ → 78. */
+/** Nummer der bereitgestellten Version aus dem Beschrieb, z. B. „Version 1.148 (2026-12-29)“ → 148 (früher „1.0.78“ → 78). */
 export function latestBuild(body: unknown): number | null {
-  const m = typeof body === 'string' ? /Version 1\.0\.(\d+)/.exec(body) : null;
+  const m = typeof body === 'string' ? /Version 1\.(?:0\.)?(\d+)/.exec(body) : null;
   return m ? Number(m[1]) : null;
 }
 

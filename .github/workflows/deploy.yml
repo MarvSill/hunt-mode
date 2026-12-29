@@ -27,6 +27,14 @@ jobs:
       supabase_key: ${{ steps.supabase.outputs.key }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # ganze Geschichte: die Versionsnummer ist die Anzahl Commits
+      - name: Versionsnummer
+        run: |
+          N=$(git rev-list --count HEAD)
+          echo "HM_VERSION_CODE=$N" >> "$GITHUB_ENV"
+          echo "HM_VERSION_NAME=1.$N" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION=1.$N" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -73,6 +81,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # ganze Geschichte: die Versionsnummer ist die Anzahl Commits
+      - name: Versionsnummer
+        run: |
+          N=$(git rev-list --count HEAD)
+          echo "HM_VERSION_CODE=$N" >> "$GITHUB_ENV"
+          echo "HM_VERSION_NAME=1.$N" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION=1.$N" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -106,9 +122,6 @@ jobs:
             echo "::warning::Kein Signatur-Schlüssel hinterlegt: es wird eine Test-Version gebaut (Updates brauchen dann eine Neuinstallation)."
           fi
       - name: APK bauen
-        env:
-          HM_VERSION_CODE: ${{ github.run_number }}
-          HM_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
           cd android
           chmod +x gradlew
@@ -125,5 +138,5 @@ jobs:
         run: |
           gh release view android-app >/dev/null 2>&1 || gh release create android-app --title "Android-App" --notes "Hunt Mode für Android. Auf dem Handy herunterladen und installieren (einmal „Installation aus unbekannten Quellen“ erlauben). Neuere Versionen einfach über die alte installieren." --latest
           gh release upload android-app hunt-mode.apk --clobber
-          gh release edit android-app --notes "Hunt Mode für Android, Version 1.0.${{ github.run_number }} ($(date -u +%Y-%m-%d)). Auf dem Handy herunterladen und installieren (einmal „Installation aus unbekannten Quellen“ erlauben). Neuere Versionen einfach über die alte installieren."
+          gh release edit android-app --notes "Hunt Mode für Android, Version $HM_VERSION_NAME ($(date -u +%Y-%m-%d)). Auf dem Handy herunterladen und installieren (einmal „Installation aus unbekannten Quellen“ erlauben). Neuere Versionen einfach über die alte installieren."
 

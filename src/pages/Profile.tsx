@@ -1,3 +1,4 @@
+import VersionTag from '../components/VersionTag';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
@@ -125,6 +126,7 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+      <VersionTag />
     </div>
   );
 }
