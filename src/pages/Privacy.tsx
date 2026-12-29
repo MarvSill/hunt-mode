@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { t } from '../i18n';
@@ -5,6 +6,8 @@ import { t } from '../i18n';
 /** Datenschutzerklärung: öffentlich erreichbar (auch für den Play Store). */
 export default function PrivacyPage() {
   const navigate = useNavigate();
+  // Immer oben beginnen, auch wenn man aus einer gescrollten Seite kommt.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   return (
     <div className="app">
       <div className="topbar">

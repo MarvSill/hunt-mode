@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
+import { clearDraft, useDraft } from '../lib/draft';
 import { appUrl, db, errorText } from '../lib/supabase';
 import { t } from '../i18n';
 import LanguagePicker from '../components/LanguagePicker';
@@ -10,9 +11,9 @@ type Mode = 'login' | 'register' | 'forgot';
 export const MIN_PASSWORD = 10;
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<Mode>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [mode, setMode] = useDraft<Mode>('login', 'mode', 'login');
+  const [email, setEmail] = useDraft('login', 'email', '');
+  const [password, setPassword] = useDraft('login', 'password', '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -33,9 +34,11 @@ export default function LoginPage() {
       if (mode === 'login') {
         const { error } = await auth.signInWithPassword({ email, password });
         if (error) throw error;
+        clearDraft('login');
       } else if (mode === 'register') {
         const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
         if (error) throw error;
+        clearDraft('login');
         if (!data.session) {
           setInfo(t('Fast geschafft: Wir haben dir einen Bestätigungslink geschickt. Öffne ihn, dann bist du angemeldet.'));
         }
