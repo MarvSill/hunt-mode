@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import { useAuth } from '../lib/auth';
 import { STATUS_LABELS, deleteGame, joinGame, myGames, type Game } from '../lib/games';
 import { errorText } from '../lib/supabase';
+import UpdateBox from '../components/UpdateBox';
 import ReplayAsk from '../components/ReplayAsk';
 import { myFriends, myInvites, respondInvite, type Invite } from '../lib/friends';
 import Loader from '../components/Loader';
@@ -80,6 +81,8 @@ export default function HomePage() {
         </div>
         <Link to="/hilfe" className="button ghost icon-btn" aria-label={t('So funktioniert\'s')}><Icon name="help" /></Link>
       </div>
+
+      <UpdateBox />
 
       {live.map((g) => (
         <Link key={g.id} to={`/spiel/${g.id}/live`} className="game-card live">

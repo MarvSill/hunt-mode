@@ -1,7 +1,6 @@
 import { t } from '../i18n';
 import { isNative, platform } from '../lib/native';
-
-const APK_URL = 'https://github.com/MarvSill/hunt-mode/releases/download/android-app/hunt-mode.apk';
+import { APK_URL } from '../lib/update';
 
 /** Hinweis auf die echte Handy-App: dort wird der Standort auch im Hintergrund geteilt. */
 export default function NativeAppBox() {
