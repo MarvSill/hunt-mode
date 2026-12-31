@@ -1,6 +1,12 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// Versionsnummer: in der GitHub Action gesetzt; beim Bauen auf dem Mac (iPhone-App) aus der Anzahl Commits, wie dort.
+if (!process.env.VITE_APP_VERSION) {
+  try { process.env.VITE_APP_VERSION = `1.${execSync('git rev-list --count HEAD').toString().trim()}`; } catch { /* bleibt „dev“ */ }
+}
 
 // Unterpfad, z. B. /hunt-mode/ auf GitHub Pages.
 const base = process.env.VITE_BASE || '/';

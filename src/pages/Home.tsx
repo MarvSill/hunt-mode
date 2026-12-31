@@ -27,7 +27,6 @@ export default function HomePage() {
   const [joinError, setJoinError] = useState<string | null>(null);
   const [showOld, setShowOld] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
-  const [replayOf, setReplayOf] = useState<Game | null>(null);
 
   const [invites, setInvites] = useState<Invite[]>([]);
   const [requests, setRequests] = useState(0);
@@ -78,8 +77,6 @@ export default function HomePage() {
   const done = games?.filter((g) => DONE.includes(g.status)) ?? [];
 
   const forYou = invites.length + requests;
-  // Schnell nochmal: die letzten vergangenen Spiele, jeder Name nur einmal.
-  const recent = done.filter((g, i) => done.findIndex((x) => x.name === g.name) === i).slice(0, 6);
 
   async function remove(g: Game) {
     try {
@@ -169,19 +166,14 @@ export default function HomePage() {
         </div>
       )}
 
-      {recent.length > 0 && (
-        <>
-          <SectionTitle>{t('Schnell nochmal')}</SectionTitle>
-          <div className="chips-row">
-            {recent.map((g) => <button key={g.id} type="button" onClick={() => setReplayOf(g)}><Icon name="replay" size={16} /> {g.name}</button>)}
-          </div>
-          {replayOf && <ReplayAsk gameId={replayOf.id} name={replayOf.name} onClose={() => setReplayOf(null)} />}
-        </>
+      <SectionTitle>{t('Meine Spiele')}</SectionTitle>
+      {/* Klar getrennt: anstehende/laufende Spiele und vergangene, wie zwei Reiter. */}
+      {games && games.length > 0 && (
+        <div className="seg" role="tablist">
+          <button type="button" role="tab" aria-selected={!showOld} className={showOld ? '' : 'on'} onClick={() => setShowOld(false)}>{t('Aktuell ({0})', { 0: open.length })}</button>
+          <button type="button" role="tab" aria-selected={showOld} className={showOld ? 'on' : ''} onClick={() => setShowOld(true)}>{t('Vergangen ({0})', { 0: done.length })}</button>
+        </div>
       )}
-
-      <SectionTitle right={done.length > 0 ? <button type="button" onClick={() => setShowOld((v) => !v)}>{showOld ? t('Nur aktuelle') : t('Vergangene ({0})', { 0: done.length })}</button> : undefined}>
-        {showOld ? t('Vergangene Spiele') : t('Meine Spiele')}
-      </SectionTitle>
       {error && <div className="notice error">{error}</div>}
       {games === null && !error && <Loader inline />}
       {games?.length === 0 && (
@@ -191,7 +183,8 @@ export default function HomePage() {
       )}
       {!showOld && games && games.length > 0 && open.length === 0 && <p className="muted small" style={{ margin: '0 4px 8px' }}>{t('Gerade kein Spiel geplant.')}</p>}
       {!showOld && open.length > 0 && <ListBox>{open.map((g) => <GameRow key={g.id} g={g} me={profile?.user_id} onDelete={RUNNING.includes(g.status) ? undefined : () => void remove(g)} />)}</ListBox>}
-      {showOld && (
+      {showOld && done.length === 0 && <p className="muted small" style={{ margin: '0 4px 8px' }}>{t('Noch kein Spiel beendet.')}</p>}
+      {showOld && done.length > 0 && (
         <ListBox>
           {done.map((g) => (
             <GameRow key={g.id} g={g} me={profile?.user_id} onDelete={() => void remove(g)} />
