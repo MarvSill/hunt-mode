@@ -9,7 +9,6 @@ import Icon from './Icon';
 import Info from './Info';
 import { formatMinutes } from '../shared/format';
 import { recommendations, type Rec } from '../shared/recommend';
-import { Recommend } from './ui';
 import { t, lazy } from '../i18n';
 
 export const JOKER_LABELS: Record<string, string> = lazy({
@@ -173,7 +172,7 @@ export default function QuickSettings({ config, onChange }: Props) {
   );
 }
 
-function Box({ title, icon, summary, info, children, rec, onApply }: {
+function Box({ title, icon, summary, info, children }: {
   title: string; icon: string; summary: string; info?: { title: string; text: string }; children: ReactNode; rec?: Rec; onApply?: () => void;
 }) {
   return (
@@ -184,10 +183,9 @@ function Box({ title, icon, summary, info, children, rec, onApply }: {
           <span className="t">{title} {info && <Info title={info.title} text={info.text} />}</span>
           <span className="s" style={{ display: 'block' }}>{summary}</span>
         </span>
-        {rec && <span className={`rec-dot${rec.matches ? ' ok' : ''}`} title={rec.matches ? t('Wie empfohlen') : t('Anders als empfohlen')}><Icon name={rec.matches ? 'check' : 'target'} size={13} /></span>}
         <Icon name="chevron" className="chev" />
       </summary>
-      <div className="body">{rec && <Recommend text={rec.text} done={rec.matches} onApply={onApply} />}{children}</div>
+      <div className="body">{children}</div>
     </details>
   );
 }

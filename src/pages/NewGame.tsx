@@ -16,8 +16,7 @@ import { configFromPreset } from '../shared/presets';
 import { validateConfig } from '../shared/validation';
 import { fitTimes } from '../shared/timeRules';
 import { t } from '../i18n';
-import { Recommend } from '../components/ui';
-import { applyAll, recBlitzCount, recDuration, recommendations, recSplit } from '../shared/recommend';
+import { recBlitzCount, recDuration, recommendations, recSplit } from '../shared/recommend';
 
 /** Kurze Spiele zuerst: die meisten Gruppen fangen klein an. */
 const ORDER = ['schnell_90min', 'stadtabend_3h', 'wochenende_24h'];
@@ -232,9 +231,6 @@ export default function NewGamePage() {
     }
   }
 
-  const recs = recommendations(result.config);
-  const recOk = Object.values(recs).filter((r) => r.matches).length;
-  const recAll = Object.keys(recs).length;
   const errors = result.issues.filter((i) => i.level === 'error').length;
   const c = result.config;
   const go = (n: number) => {
@@ -368,11 +364,10 @@ export default function NewGamePage() {
             <details className="acc wiz-adjust" open={adjustOpen} onToggle={(e) => setAdjustOpen((e.target as HTMLDetailsElement).open)}>
               <summary>
                 <span className="ico" aria-hidden="true"><Icon name="sliders" size={20} /></span>
-                <span className="spacer"><span className="t">{t('Regeln anpassen (freiwillig)')}</span><span className="s" style={{ display: 'block' }}>{t('{0} von {1} Einstellungen wie empfohlen', { 0: recOk, 1: recAll })}</span></span>
+                <span className="spacer"><span className="t">{t('Regeln anpassen (freiwillig)')}</span></span>
                 <Icon name="chevron" className="chev" />
               </summary>
               <div className="body">
-                <Recommend text={t('{0} von {1} Einstellungen wie empfohlen.', { 0: recOk, 1: recAll })} done={recOk === recAll} onApply={() => edit(applyAll(c))} label={t('Alle übernehmen')} />
           <QuickSettings config={c} onChange={edit} />
           <button type="button" className="block" style={{ margin: '4px 0 10px' }} onClick={() => void storeTemplate()}>⭐ {t('Diese Einstellungen als Variante speichern')}</button>
           {saveMsg && <div className="notice small" style={{ marginBottom: 10 }} onClick={() => setSaveMsg(null)}>{saveMsg}</div>}
@@ -383,7 +378,6 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
-              <Recommend text={t('Nicht nötig, die App regelt alles.')} done={config.extras.rules.length === 0} />
               <ExtraRules bare rules={config.extras.rules} onChange={(rules) => edit({ ...config, extras: { ...config.extras, rules } })} />
             </div>
           </details>
@@ -394,7 +388,6 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
-              <Recommend text={groups.length > 0 ? t('Mit Termin und Gruppe sehen alle in der Gruppe, wann es losgeht.') : t('Einen Termin setzen: dann sehen alle in der Lobby, wann es losgeht.')} done={!!startAt && (groups.length === 0 || !!groupId)} />
               <div className="field">
                 <span>{t('Geplanter Start (nur zur Info, gestartet wird in der Lobby)')}</span>
                 <div className="date-row">
@@ -422,7 +415,6 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
-              <Recommend text={t('Nicht nötig. Die Einstellungen oben reichen für ein gutes Spiel.')} done />
               {editError && <div className="notice error">{editError}</div>}
               <ConfigEditor config={c} baseline={baseline} problemPaths={problemPaths} onChange={edit} />
             </div>

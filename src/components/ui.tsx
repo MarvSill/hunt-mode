@@ -106,6 +106,31 @@ export function Segmented<T extends string>({ value, onChange, items }: { value:
   );
 }
 
+/**
+ * Griff oben an einem Fenster von unten: hoch- und runterziehen ändert die Höhe des Fensters
+ * (mehr Karte oder mehr Inhalt). Kurz antippen ändert nichts.
+ */
+export function Grip() {
+  function down(e: React.PointerEvent<HTMLDivElement>) {
+    const card = e.currentTarget.parentElement;
+    if (!card) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = card.getBoundingClientRect().height;
+    const bottom = card.getBoundingClientRect().bottom;
+    const move = (ev: PointerEvent) => {
+      const h = Math.max(160, Math.min(bottom - 40, startH + (startY - ev.clientY)));
+      card.style.height = `${h}px`;
+      card.style.maxHeight = 'none';
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+  return <div className="sheet-grip drag" onPointerDown={down} onClick={(e) => e.stopPropagation()} aria-hidden="true"><i /></div>;
+}
+
 /** Fenster von unten. Schliesst mit Tippen auf den Hintergrund oder Escape. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
   useEffect(() => {
@@ -119,7 +144,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <div className="sheet-bg" style={kb ? { bottom: kb } : undefined} onClick={onClose}>
       <div className="bsheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
+        <Grip />
         <div className="sheet-head"><h2>{title}</h2><button type="button" className="iconbtn" aria-label={t('Schliessen')} onClick={onClose}><Icon name="x" size={20} /></button></div>
         {children}
       </div>
@@ -183,7 +208,7 @@ export function Ring({ pct, big, small, size = 92 }: { pct: number; big: ReactNo
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="43" stroke="var(--surface-3)" strokeWidth="9" fill="none" />
         <circle cx="50" cy="50" r="43" stroke="url(#hm-ring)" strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={`${270 * p} 270`} transform="rotate(-90 50 50)" />
-        <defs><linearGradient id="hm-ring"><stop offset="0" stopColor="#f26b1d" /><stop offset="1" stopColor="#ffa040" /></linearGradient></defs>
+        <defs><linearGradient id="hm-ring"><stop offset="0" stopColor="#0f9e90" /><stop offset="1" stopColor="#1fc2b0" /></linearGradient></defs>
       </svg>
       <div className="ring-in"><div className="ring-big">{big}</div>{small && <div className="ring-small">{small}</div>}</div>
     </div>
@@ -193,19 +218,4 @@ export function Ring({ pct, big, small, size = 92 }: { pct: number; big: ReactNo
 /** Farbiger Buchstabe einer Person im Spiel (A, B, H1 …) in ihrer Spielfarbe. */
 export function TagAvatar({ tag, color, size = 36 }: { tag: string; color: string; size?: number }) {
   return <span className="av" style={{ width: size, height: size, fontSize: Math.round(size * (tag.length > 1 ? 0.34 : 0.42)), color, background: `${color}22`, borderColor: `${color}66` }}>{tag}</span>;
-}
-
-/**
- * Empfehlung zu einer Einstellung: kurzer Text und ein Knopf, der sie umsetzt. Ist sie schon so eingestellt,
- * steht stattdessen „Wie empfohlen“.
- */
-export function Recommend({ text, done, onApply, label }: { text: string; done?: boolean; onApply?: () => void; label?: string }) {
-  return (
-    <div className={`rec${done ? ' done' : ''}`}>
-      <span className="rec-ico"><Icon name={done ? 'check' : 'target'} size={16} /></span>
-      <span className="spacer"><strong>{t('Empfehlung')}:</strong> {text}</span>
-      {done ? <span className="rec-ok">{t('Wie empfohlen')}</span>
-        : onApply && <button type="button" className="small rec-btn" onClick={onApply}>{label ?? t('Übernehmen')}</button>}
-    </div>
-  );
 }

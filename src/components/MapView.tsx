@@ -45,7 +45,8 @@ interface Props {
   /** Eigene Knöpfe unten links auf der Karte (bleiben auch im Vollbild sichtbar). */
   children?: ReactNode;
   /** Nur im Vollbild: Anzeige oben auf der Karte (z. B. Zeit, nächster Ping, eigener Buchstabe). */
-  fullTop?: ReactNode;
+  /** Im Spiel (fill) als Funktion: bekommt „auf Spielfeld“ und „nach Norden“, damit die Knöpfe sauber oben rechts sitzen. */
+  fullTop?: ReactNode | ((c: { fit: () => void; north: () => void }) => ReactNode);
   /** Meldet, ob die Karte gerade im Vollbild ist. */
   onFullscreen?: (on: boolean) => void;
   /** Spielansicht: Karte füllt den Platz, fullTop immer oben, ohne Vollbild- und Zoom-Knöpfe. */
@@ -397,7 +398,7 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
       fit: () => fit(true),
       north: () => m.easeTo({ bearing: 0, duration: 400 }),
     });
-    m.addControl(buttons.current, 'top-right');
+    if (!fill) m.addControl(buttons.current, 'top-right');
     m.on('click', (e) => clickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     // Häuser in 3D, sobald die Karte geneigt ist (zwei Finger nach oben schieben).
     m.on('pitchend', () => { if (ready.current) setBuildingsVisible(m, m.getPitch() > 5); });
@@ -486,7 +487,7 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
   return (
     <div className={`map-wrap${full ? ' map-fullscreen' : ''}${fill ? ' map-fill' : ''}`}>
       <div ref={el} className="map" style={{ height: fill ? '100%' : height }} />
-      {(full || fill) && fullTop ? <div className="map-overlay-top">{fullTop}</div> : <div className="map-overlay-tl"><MapStylePicker /></div>}
+      {(full || fill) && fullTop ? <div className="map-overlay-top">{typeof fullTop === 'function' ? fullTop({ fit: () => fit(true), north: () => map.current?.easeTo({ bearing: 0, duration: 400 }) }) : fullTop}</div> : <div className="map-overlay-tl"><MapStylePicker /></div>}
       {children && <div className="map-overlay-bl">{children}</div>}
       {overlay && mapObj && styleVer > 0 && overlay(mapObj, styleVer)}
     </div>

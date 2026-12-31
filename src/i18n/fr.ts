@@ -1497,4 +1497,8 @@ export const fr: Record<string, string> = {
   "Keine weiteren Gefahrenstellen": "Plus d'autres zones dangereuses",
   "Gefahrenstellen übernehmen": "Ajouter les zones dangereuses",
   "Ohne Vorsprung.": "Sans l'avance.",
+  "Spielfeld: {0}": "Terrain : {0}",
+  "Einstellungen": "Réglages",
+  "Chat: mit den Huntern. Einstellungen: Meldungen, Ton, Regeln.": "Chat : avec les hunters. Réglages : messages, son, règles.",
+  "Chat: mit jedem Spieler und dem Hunter-Team. Einstellungen: Meldungen, Ton, Regeln.": "Chat : avec chaque joueur et l'équipe des hunters. Réglages : messages, son, règles.",
 };

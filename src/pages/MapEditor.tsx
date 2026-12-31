@@ -555,11 +555,7 @@ export default function MapEditorPage() {
     setItems((prev) => [...prev, it]);
     setDirty(true);
     if (p.kind === 'spielfeld' && config) {
-      const rec = recommendedFieldKm2({
-        pingMinutes: config.ping.interval_minutes, durationMinutes: config.game.duration_minutes,
-        players: config.roles.players_max, hunters: config.roles.hunters_max, motorized: config.transport.motorized_allowed, bikes: config.transport.bikes_allowed,
-      });
-      setMsg({ ok: true, text: t('Spielfeld: {0} (empfohlen {1}). Mit + / − anpassen.', { 0: kmText(areaKm2(asArea(f))), 1: kmText(rec) }) });
+      setMsg({ ok: true, text: t('Spielfeld: {0}', { 0: kmText(areaKm2(asArea(f))) }) });
     }
     if (moved) setMsg({ ok: true, text: t('Der Fluchtpunkt lag in einer Gefahrenzone oder ausserhalb der kleinsten Zone und wurde an die nächste erlaubte Stelle verschoben.') });
     // Fluchtpunkte: gleich den nächsten antippen, ohne jedes Mal den Knopf zu drücken.

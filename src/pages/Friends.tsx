@@ -58,9 +58,9 @@ export default function FriendsPage() {
         <>
           <EmptyState icon="friends" title={t('Noch keine Freunde')} text={t('Mit Freunden lädst du Leute mit einem Tipp in dein Spiel ein, ganz ohne Code.')} />
           <ListBox>
-            <ListRow icon="search" color="#ff8c42" title={t('Benutzernamen suchen')} sub={t('z. B. @anna, dann „Anfrage senden“')} onClick={() => setAddOpen(true)} />
-            <ListRow icon="share" color="#ff8c42" title={t('Oder deinen teilen')} sub={t('Dein Name: @{0}', { 0: profile?.username ?? '' })} onClick={() => void shareName(profile?.username)} />
-            <ListRow icon="check" color="#ff8c42" title={t('Annehmen, fertig')} sub={t('Ab dann einfach einladen')} />
+            <ListRow icon="search" color="#22c7b8" title={t('Benutzernamen suchen')} sub={t('z. B. @anna, dann „Anfrage senden“')} onClick={() => setAddOpen(true)} />
+            <ListRow icon="share" color="#22c7b8" title={t('Oder deinen teilen')} sub={t('Dein Name: @{0}', { 0: profile?.username ?? '' })} onClick={() => void shareName(profile?.username)} />
+            <ListRow icon="check" color="#22c7b8" title={t('Annehmen, fertig')} sub={t('Ab dann einfach einladen')} />
           </ListBox>
         </>
       )}
@@ -222,7 +222,7 @@ function InviteSheet({ friend, onClose, onDone }: { friend: Friend | null; onClo
           <p className="muted small" style={{ marginTop: 0 }}>{t('In welches Spiel?')}</p>
           <ListBox>
             {games.map((g) => (
-              <ListRow key={g.id} icon="map" color="#ff7a45" title={g.name} sub={t('Code {0}', { 0: g.code })} onClick={() => void invite(g)}>
+              <ListRow key={g.id} icon="map" color="#22c7b8" title={g.name} sub={t('Code {0}', { 0: g.code })} onClick={() => void invite(g)}>
                 <StatusChip status={g.status} />
               </ListRow>
             ))}
