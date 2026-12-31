@@ -1040,3 +1040,7 @@ html:has(.wiz-page), body:has(.wiz-page) { overscroll-behavior: none; }
 .guide-nav .ghost { color: var(--text); border-color: var(--border); }
 .guide-mini-t { background: var(--surface); color: var(--text); border: 1.5px solid #ff4d57; }
 .guide-focus { outline: 2.5px solid #ff7a45; box-shadow: 0 0 0 8px rgba(255,122,69,.18); }
+
+/* Tastatur offen: auch die Hauptleiste unten weg (sonst liegt sie in der Handy-App über dem Eingabefeld, z. B. im Gruppenchat). */
+body.kb-open .nav { display: none; }
+body.kb-open:has(.nav) .app, body.kb-open .app.with-nav { padding-bottom: 16px; }

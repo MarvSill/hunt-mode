@@ -19,7 +19,13 @@ installTapFeedback();
 // Tastatur offen (Textfeld hat den Fokus): Klasse am body, damit die Leiste unten Platz macht.
 const isTextField = (el: EventTarget | null) => el instanceof HTMLTextAreaElement
   || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file', 'color'].includes(el.type));
-document.addEventListener('focusin', (e) => { if (isTextField(e.target)) document.body.classList.add('kb-open'); });
+document.addEventListener('focusin', (e) => {
+  if (!isTextField(e.target)) return;
+  document.body.classList.add('kb-open');
+  // Nachdem die Tastatur offen ist: das Eingabefeld sichtbar halten (Gruppenchat, Formulare).
+  const el = e.target as HTMLElement;
+  setTimeout(() => { if (document.activeElement === el && !el.closest('.chat-screen')) el.scrollIntoView({ block: 'nearest' }); }, 350);
+});
 document.addEventListener('focusout', (e) => { if (isTextField(e.target)) setTimeout(() => { if (!isTextField(document.activeElement)) document.body.classList.remove('kb-open'); }, 50); });
 import './styles.css';
 

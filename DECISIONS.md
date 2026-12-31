@@ -307,3 +307,7 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Neues Spiel, Karte (Schritt 5): Zurück-Pfeil führt zu Schritt 4 (die Karte wird vorher gespeichert); das Spiel wird dann nur aktualisiert, auch Name und Startzeit (Migration 0045 `update_game_setup`). Offene Schritte der Karte lassen sich wieder zuklappen.
 - 2026-12-31 Marvin bestätigt: Spielfeld-Formel v9 bleibt wie sie ist (Spieler zählen nur über Pings pro Spieler); lange Joker-Liste bei langen Spielen bleibt; Fluchtpunkt bei Spielen bis 1 h: Bekanntgabe 10 min vor Schluss, danach höchstens 30 min zum Ankommen.
 - 2026-12-31 Vergangene Spiele öffnen direkt Ergebnis und Wiederholung (keine Zwischenseite „So läuft das Spiel“); Zurück führt zur Startseite.
+- 2026-12-31 Tastatur offen: auch die Hauptleiste unten verschwindet (sonst lag sie in der Handy-App über dem Eingabefeld, z. B. im Gruppenchat).
+- 2026-12-31 Gruppe verlassen nur nach Bestätigen (Fenster mit „Ja, Gruppe verlassen“ / „Abbrechen“).
+- 2026-12-31 Ping-Abstand kurzer Spiele (Marvin): unter 20 min alle 3 min, 20 bis unter 30 min alle 4 min, ab 30 min alle 5 min.
+- 2026-12-31 Karte fertig: Knopf heisst „Karte fertig · Mitspieler einladen“ (statt „Passt so: Freunde einladen“).

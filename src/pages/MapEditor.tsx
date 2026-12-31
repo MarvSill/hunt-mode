@@ -1246,7 +1246,7 @@ export default function MapEditorPage() {
             <div className="sticky-cta">
               <button className="primary block big" disabled={busy || !loaded || !field1}
                 onClick={async () => { if (!dirty || (await save())) navigate(`/spiel/${id}`, { replace: true }); }}>
-                {busy ? t('Speichere …') : field1 ? t('Passt so: Freunde einladen') : t('Zuerst das Spielfeld festlegen')}
+                {busy ? t('Speichere …') : field1 ? t('Karte fertig · Mitspieler einladen') : t('Zuerst das Spielfeld festlegen')}
               </button>
             </div>
           )}

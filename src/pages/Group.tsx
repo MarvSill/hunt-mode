@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth';
 import { appUrl, db, errorText } from '../lib/supabase';
 import { MessageList } from '../play/Chat';
 import Loader from '../components/Loader';
-import { Avatar, AvatarStack, Chip, ListBox, ListRow, PageHeader, SectionTitle, Segmented, StatusChip } from '../components/ui';
+import { Avatar, AvatarStack, Chip, ListBox, ListRow, PageHeader, SectionTitle, Segmented, Sheet, StatusChip } from '../components/ui';
 import { t, locale } from '../i18n';
 
 interface Group { id: string; name: string; description: string | null; invite_code: string; owner_id: string; members_can_create_games: boolean }
@@ -18,6 +18,7 @@ export default function GroupPage() {
   const { session } = useAuth();
   const [g, setG] = useState<Group | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const [leaveAsk, setLeaveAsk] = useState(false);
   const [games, setGames] = useState<GGame[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -173,7 +174,15 @@ export default function GroupPage() {
               <span>{t('Alle Mitglieder dürfen Gruppenspiele erstellen')}</span>
             </label>
           )}
-          {!owner && <button className="ghost block" onClick={() => run('leave_group', { p_group_id: g.id }, () => navigate('/gruppen'))}>{t('Gruppe verlassen')}</button>}
+          {!owner && <button className="ghost block" onClick={() => setLeaveAsk(true)}>{t('Gruppe verlassen')}</button>}
+          {/* Verlassen erst nach Bestätigen. */}
+          <Sheet open={leaveAsk} onClose={() => setLeaveAsk(false)} title={t('Gruppe verlassen?')}>
+            <div className="stack">
+              <p className="muted" style={{ margin: 0 }}>{t('Du siehst danach den Chat und die Spiele von „{0}“ nicht mehr. Zurück kommst du nur wieder mit dem Gruppen-Code.', { 0: g.name })}</p>
+              <button className="danger block" onClick={() => { setLeaveAsk(false); void run('leave_group', { p_group_id: g.id }, () => navigate('/gruppen')); }}>{t('Ja, Gruppe verlassen')}</button>
+              <button className="ghost block" onClick={() => setLeaveAsk(false)}>{t('Abbrechen')}</button>
+            </div>
+          </Sheet>
           {owner && <button className="ghost block danger-text" onClick={() => { if (confirm(t('Gruppe wirklich löschen?'))) void run('delete_group', { p_group_id: g.id }, () => navigate('/gruppen')); }}>{t('Gruppe löschen')}</button>}
         </>
       )}

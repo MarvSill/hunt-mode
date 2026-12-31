@@ -26,7 +26,7 @@ export const recHunters = (players: number) => (players <= 1 ? 2 : players === 2
 /** Spielzeit: 30 min pro Spieler. Mehr Hunter ändern die Zeit nicht, nur die Grösse des Spielfelds (Formel). */
 export const recDuration = (players: number) => 30 * Math.max(1, players);
 export const recHeadStart = (d: number) => (d <= 90 ? 5 : d <= 180 ? 10 : d <= 360 ? 15 : d <= 720 ? 20 : 30);
-export const recPing = (d: number) => (d <= 45 ? 5 : d <= 90 ? 10 : d <= 180 ? 15 : d <= 360 ? 20 : d <= 720 ? 30 : 45);
+export const recPing = (d: number) => (d < 20 ? 3 : d < 30 ? 4 : d <= 45 ? 5 : d <= 90 ? 10 : d <= 180 ? 15 : d <= 360 ? 20 : d <= 720 ? 30 : 45);
 /** So viele Blitzjagden wie Spieler (nie zweimal hintereinander dieselbe Person). */
 export const recBlitzCount = (players: number) => Math.max(1, players);
 /** Fluchtpunkt immer an (abschaltbar); die App setzt auf der Karte selbst 4 Kandidaten. */
