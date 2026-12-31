@@ -827,3 +827,52 @@ details.acc > summary .ico svg { display: block; }
 .tab-panel.aktionen .tiles2 { margin-bottom: 0; }
 .tab-panel.aktionen .pcards { gap: 12px; }
 .tab-panel.aktionen .joker-box { margin: 0; }
+
+/* Empfehlungen (Spiel erstellen, Karte) */
+.rec { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(96,165,250,.08); border: 1px solid rgba(96,165,250,.25); font-size: 14px; line-height: 1.35; margin: 8px 0; }
+.rec strong { color: #9cc7ff; }
+.rec-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: rgba(96,165,250,.16); color: var(--blue); flex-shrink: 0; }
+.rec.done { background: rgba(52,211,153,.07); border-color: rgba(52,211,153,.25); }
+.rec.done strong { color: #8ff0c7; }
+.rec.done .rec-ico { background: rgba(52,211,153,.16); color: var(--green); }
+.rec-btn { flex-shrink: 0; min-height: 36px; background: rgba(96,165,250,.16); border-color: rgba(96,165,250,.35); color: #cfe3ff; }
+.rec-ok { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--green); white-space: nowrap; }
+details.acc > .body > .rec:first-child { margin-top: 0; }
+.rec-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: rgba(96,165,250,.14); color: var(--blue); }
+.rec-dot.ok { background: rgba(52,211,153,.16); color: var(--green); }
+/* Checkliste oben beim Erstellen */
+.create-progress { margin-bottom: 8px; background: linear-gradient(160deg, rgba(255,77,87,.12), var(--surface) 65%); border-color: rgba(255,77,87,.25); }
+.cp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.cp-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cp-step { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; }
+.cp-step b { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); color: var(--muted); font-size: 14px; border: 1.5px solid var(--border); }
+.cp-step.ok b { background: rgba(52,211,153,.16); color: var(--green); border-color: rgba(52,211,153,.45); }
+.cp-step span { font-size: 12.5px; font-weight: 700; }
+.cp-step small { font-size: 11.5px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-todo { margin-top: 12px; padding: 9px 12px; border-radius: 12px; background: rgba(245,184,61,.1); color: #ffd58a; font-size: 14px; font-weight: 600; }
+.cp-todo.ok { background: rgba(52,211,153,.1); color: #8ff0c7; }
+.step-head .n.ok { background: rgba(52,211,153,.18); color: var(--green); display: grid; place-items: center; }
+/* Karte zeichnen als Checkliste */
+.checklist { margin-top: 4px; }
+.cl-count { color: var(--green); }
+.cl { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+.cl-item + .cl-item { border-top: 1px solid var(--border); }
+.cl-item.open { background: rgba(255,77,87,.05); }
+.cl-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; background: none; border: 0; border-radius: 0; text-align: left; color: inherit; min-height: 64px; font-weight: 400; }
+.cl-mark { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--surface-3); color: var(--muted); font-weight: 800; font-size: 13px; }
+.cl-item.done .cl-mark { background: rgba(52,211,153,.16); color: var(--green); }
+.cl-item.open .cl-mark { background: var(--grad); color: #fff; }
+.cl-title { display: block; font-weight: 700; font-size: 16px; }
+.cl-sub { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-chev { color: var(--muted); transition: transform .15s; flex-shrink: 0; }
+.cl-chev.open { transform: rotate(90deg); }
+.cl-body { padding: 0 14px 16px 56px; }
+@media (max-width: 380px) { .cl-body { padding-left: 14px; } }
+
+/* Spiele-Liste: zur Seite wischen zeigt „Löschen“ */
+.swipe-reveal { position: relative; overflow: hidden; }
+.swipe-front { position: relative; z-index: 1; background: var(--surface); touch-action: pan-y; }
+.swipe-del { position: absolute; top: 0; bottom: 0; z-index: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 0; background: #e5333d; color: #fff; font-size: 12px; font-weight: 700; min-height: 0; padding: 0; }
+.swipe-del.left { left: 0; }
+.swipe-del.right { right: 0; }
+.lbox > * + .swipe-reveal { border-top: 1px solid var(--border); }

@@ -172,3 +172,18 @@ export function Ring({ pct, big, small, size = 92 }: { pct: number; big: ReactNo
 export function TagAvatar({ tag, color, size = 36 }: { tag: string; color: string; size?: number }) {
   return <span className="av" style={{ width: size, height: size, fontSize: Math.round(size * (tag.length > 1 ? 0.34 : 0.42)), color, background: `${color}22`, borderColor: `${color}66` }}>{tag}</span>;
 }
+
+/**
+ * Empfehlung zu einer Einstellung: kurzer Text und ein Knopf, der sie umsetzt. Ist sie schon so eingestellt,
+ * steht stattdessen „Wie empfohlen“.
+ */
+export function Recommend({ text, done, onApply, label }: { text: string; done?: boolean; onApply?: () => void; label?: string }) {
+  return (
+    <div className={`rec${done ? ' done' : ''}`}>
+      <span className="rec-ico"><Icon name={done ? 'check' : 'target'} size={16} /></span>
+      <span className="spacer"><strong>{t('Empfehlung')}:</strong> {text}</span>
+      {done ? <span className="rec-ok">{t('Wie empfohlen')}</span>
+        : onApply && <button type="button" className="small rec-btn" onClick={onApply}>{label ?? t('Übernehmen')}</button>}
+    </div>
+  );
+}

@@ -30,6 +30,7 @@ import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config
 import { durationText, fitTimes, huntMinutes, timeLimits } from '../shared/timeRules';
 import Loader from '../components/Loader';
 import { t, lazy } from '../i18n';
+import { Recommend } from '../components/ui';
 
 interface Item { key: string; feature: MapFeature; layer: L.Layer }
 type Tool = 'Polygon' | 'Rectangle' | 'Circle' | 'Marker' | 'Line';
@@ -954,6 +955,28 @@ export default function MapEditorPage() {
     { id: 'fertig', icon: '✅', title: t('Prüfen'), text: t('Hier siehst du, ob die Karte bereit ist.'), done: !issues.some((i) => i.level === 'error') },
   ];
   const cur = steps[Math.min(stepIdx, steps.length - 1)];
+  const exitCount = features.filter((f) => f.properties.kind === 'exit').length;
+  const dangerCount = features.filter((f) => f.properties.kind === 'sperrzone').length;
+  const shrinkRec: 'aus' | 'auto' = config.game.duration_minutes <= 120 ? 'aus' : 'auto';
+  const shrinkLabel = (v: string) => (v === 'aus' ? t('Nie') : v === 'auto' ? t('Automatisch') : t('Selbst zeichnen'));
+  /** Was in einem Schritt schon gesetzt ist (Zeile der Checkliste). */
+  const stepStatus = (sid: string) => {
+    if (sid === 'feld') return km2 > 0 ? t('Spielfeld {0} km² · empfohlen etwa {1}', { 0: km2.toFixed(2), 1: kmText(recKm2) }) : t('Noch kein Spielfeld. Empfohlen etwa {0}.', { 0: kmText(recKm2) });
+    if (sid === 'treff') return has('treffpunkt') ? t('Gesetzt') : t('Noch nicht gesetzt');
+    if (sid === 'klein') return shrinkLabel(shrink);
+    if (sid === 'exit') return `${exitCount} ${t('von mindestens 4 Kandidaten gesetzt.')}`;
+    if (sid === 'gefahr') return dangerCount ? t('{0} Gefahrenzonen', { 0: dangerCount }) : t('Noch keine');
+    return '';
+  };
+  /** Empfehlung je Schritt, mit einem Knopf, der sie gleich umsetzt. */
+  const stepRec = (sid: string) => {
+    if (sid === 'feld') return <Recommend text={t('Ein Kreis mit etwa {0} um deinen Standort (oder um die Kartenmitte).', { 0: kmText(recKm2) })} done={km2 > 0 && Math.abs(km2 - recKm2) / recKm2 < 0.25} onApply={() => quickField(recKm2, 'kreis')} />;
+    if (sid === 'treff') return <Recommend text={t('Ein bekannter Ort mitten im Spielfeld, z. B. ein Platz oder Bahnhof. „Automatisch“ setzt ihn in die Mitte.')} done={has('treffpunkt')} onApply={field1 ? autoPoints : undefined} />;
+    if (sid === 'klein') return <Recommend text={shrinkRec === 'aus' ? t('Bei kurzen Spielen: nie kleiner werden.') : t('Automatisch kleiner werden, so treffen sich am Schluss alle.')} done={shrink === shrinkRec} onApply={() => setZone('shrink_mode', shrinkRec)} />;
+    if (sid === 'exit') return <Recommend text={t('4 Fluchtpunkte automatisch setzen lassen.')} done={exitCount >= 4} onApply={field1 ? () => autoExits(4) : undefined} />;
+    if (sid === 'gefahr') return <Recommend text={t('Gefahrenstellen automatisch vorschlagen lassen und alle übernehmen.')} done={dangerCount > 0} onApply={field1 && !hazardBusy ? (hazards && hazards.length ? () => takeHazards(hazards) : loadHazards) : undefined} />;
+    return null;
+  };
   const legend = (['spielfeld', 'sperrzone', 'treffpunkt', 'exit'] as ZoneKind[]).filter((k) => k === 'spielfeld' || has(k));
 
   return (
@@ -1013,142 +1036,154 @@ export default function MapEditorPage() {
       )}
 
       {editable && (
-        <div className="wizard card stack">
-          <div className="wizard-steps" role="tablist">
-            {steps.map((st, i) => (
-              <button key={st.id} type="button" role="tab" aria-selected={i === stepIdx} aria-label={st.title}
-                className={`wizard-dot${i === stepIdx ? ' on' : ''}${st.done ? ' done' : ''}`} onClick={() => goStep(i)}>
-                <span>{st.done && i !== stepIdx ? '✓' : st.icon}</span>
-                <small>{st.title}</small>
-              </button>
-            ))}
-          </div>
-          <div>
-            <div className="muted small">{t('Schritt {0} von {1}', { 0: stepIdx + 1, 1: steps.length })}{cur.optional ? t(' · freiwillig') : ''}</div>
-            <h2 style={{ margin: '2px 0 0' }}>{cur.icon} {cur.title} <Info title={cur.title} text={STEP_HELP[cur.id]} /></h2>
-            <div className="muted small" style={{ marginTop: 4 }}>{cur.text}</div>
-          </div>
-
+        <div className="checklist">
+          <h2 className="section-title split">{t('Deine Karte')} <span className="cl-count">{t('{0} von {1} fertig', { 0: steps.filter((x) => x.id !== 'fertig' && x.done).length, 1: steps.length - 1 })}</span></h2>
+          <div className="cl">
+            {steps.map((st, i) => {
+              if (st.id === 'fertig') return null;
+              const open = i === stepIdx;
+              return (
+                <div key={st.id} className={`cl-item${open ? ' open' : ''}${st.done ? ' done' : ''}`}>
+                  <button type="button" className="cl-row" aria-expanded={open} onClick={() => goStep(i)}>
+                    <span className="cl-mark">{st.done ? <Icon name="check" size={16} /> : i + 1}</span>
+                    <span className="spacer">
+                      <span className="cl-title">{st.title}{st.optional ? <span className="muted small"> · {t('freiwillig')}</span> : null}</span>
+                      <span className="cl-sub">{stepStatus(st.id)}</span>
+                    </span>
+                    {open ? <Icon name="chevron" className="cl-chev open" /> : st.done ? <span className="chip">{t('Ändern')}</span> : <Icon name="chevron" className="cl-chev" />}
+                  </button>
+                  {open && (
+                    <div className="cl-body stack">
+                      <div className="muted small">{st.text} <Info title={st.title} text={STEP_HELP[st.id]} /></div>
+                      {stepRec(st.id)}
           {cur.id === 'feld' && (
-            <>
-              <div className="small">
-                <strong>✨ {t('Empfohlene Fläche: etwa {0}', { 0: kmText(recKm2) })}</strong> <Info title={t('Empfohlene Fläche')} text={t('Berechnet aus Ping-Abstand ({0}), Anzahl Pings, Anzahl Hunter ({1}) und Fortbewegung. Das ist nur ein Richtwert: die passende Grösse hängt auch von der Umgebung ab (Häuser, Wald, Wasser, Strassen). Du kannst die Fläche jederzeit selbst anpassen.', { 0: formatMinutes(config.ping.interval_minutes), 1: config.roles.hunters_max })} />
-              </div>
-              <div className="muted small">{me ? t('Um deinen Standort:') : t('Karte auf den Ort schieben, dann:')}</div>
-              <div className="tool-row size-row">
-                <button className="size-btn primary" onClick={() => quickField(recKm2, 'kreis')}>
-                  <strong>{t('◯ Kreis')}</strong><span className="small">{kmText(recKm2)}</span>
-                </button>
-                <button className="size-btn primary" onClick={() => quickField(recKm2, 'rechteck')}>
-                  <strong>{t('▭ Rechteck')}</strong><span className="small">{kmText(recKm2)}</span>
-                </button>
-              </div>
-              <div className="muted small">{t('Oder selbst zeichnen:')}</div>
-              <div className="tool-row">
-                <button onClick={draw({ kind: 'spielfeld', tool: 'Circle' })}>{t('◯ Kreis')}</button>
-                <button onClick={draw({ kind: 'spielfeld', tool: 'Rectangle' })}>{t('▭ Rechteck')}</button>
-                <button onClick={draw({ kind: 'spielfeld', tool: 'Polygon' })}>{t('✎ Eigene Form')}</button>
-              </div>
-              {field1 && editable && (
-                <div className="row" style={{ alignItems: 'center', gap: 10 }}>
-                  <button type="button" className="big" style={{ minWidth: 56, fontSize: 24 }} aria-label={t('Spielfeld kleiner')} onClick={() => scaleField(1 / 1.2)}>−</button>
-                  <div className="spacer" style={{ textAlign: 'center' }}><strong>{kmText(areaKm2(field1))}</strong><div className="muted small">{t('Grösse des Spielfelds')}</div></div>
-                  <button type="button" className="big" style={{ minWidth: 56, fontSize: 24 }} aria-label={t('Spielfeld grösser')} onClick={() => scaleField(1.2)}>+</button>
-                </div>
-              )}
-              {field1 && <div className="muted small">{t('Antippen = Ecken verschieben · lange drücken = ganze Zone verschieben')}</div>}
-              {field1 && editable && <button type="button" className="ghost small" onClick={deleteField}>🗑 {t('Spielfeld löschen')}</button>}
-            </>
-          )}
+                        <>
+                          <div className="small">
+                            <strong>✨ {t('Empfohlene Fläche: etwa {0}', { 0: kmText(recKm2) })}</strong> <Info title={t('Empfohlene Fläche')} text={t('Berechnet aus Ping-Abstand ({0}), Anzahl Pings, Anzahl Hunter ({1}) und Fortbewegung. Das ist nur ein Richtwert: die passende Grösse hängt auch von der Umgebung ab (Häuser, Wald, Wasser, Strassen). Du kannst die Fläche jederzeit selbst anpassen.', { 0: formatMinutes(config.ping.interval_minutes), 1: config.roles.hunters_max })} />
+                          </div>
+                          <div className="muted small">{me ? t('Um deinen Standort:') : t('Karte auf den Ort schieben, dann:')}</div>
+                          <div className="tool-row size-row">
+                            <button className="size-btn primary" onClick={() => quickField(recKm2, 'kreis')}>
+                              <strong>{t('◯ Kreis')}</strong><span className="small">{kmText(recKm2)}</span>
+                            </button>
+                            <button className="size-btn primary" onClick={() => quickField(recKm2, 'rechteck')}>
+                              <strong>{t('▭ Rechteck')}</strong><span className="small">{kmText(recKm2)}</span>
+                            </button>
+                          </div>
+                          <div className="muted small">{t('Oder selbst zeichnen:')}</div>
+                          <div className="tool-row">
+                            <button onClick={draw({ kind: 'spielfeld', tool: 'Circle' })}>{t('◯ Kreis')}</button>
+                            <button onClick={draw({ kind: 'spielfeld', tool: 'Rectangle' })}>{t('▭ Rechteck')}</button>
+                            <button onClick={draw({ kind: 'spielfeld', tool: 'Polygon' })}>{t('✎ Eigene Form')}</button>
+                          </div>
+                          {field1 && editable && (
+                            <div className="row" style={{ alignItems: 'center', gap: 10 }}>
+                              <button type="button" className="big" style={{ minWidth: 56, fontSize: 24 }} aria-label={t('Spielfeld kleiner')} onClick={() => scaleField(1 / 1.2)}>−</button>
+                              <div className="spacer" style={{ textAlign: 'center' }}><strong>{kmText(areaKm2(field1))}</strong><div className="muted small">{t('Grösse des Spielfelds')}</div></div>
+                              <button type="button" className="big" style={{ minWidth: 56, fontSize: 24 }} aria-label={t('Spielfeld grösser')} onClick={() => scaleField(1.2)}>+</button>
+                            </div>
+                          )}
+                          {field1 && <div className="muted small">{t('Antippen = Ecken verschieben · lange drücken = ganze Zone verschieben')}</div>}
+                          {field1 && editable && <button type="button" className="ghost small" onClick={deleteField}>🗑 {t('Spielfeld löschen')}</button>}
+                        </>
+                      )}
 
-          {cur.id === 'treff' && (
-            <>
-              <button className="primary" onClick={meetHere} disabled={!field1 || !me}>{t('📍 Hier (mein Standort)')}</button>
-              <button onClick={autoPoints} disabled={!field1}>{t('✨ Automatisch')}</button>
-              <button onClick={draw({ kind: 'treffpunkt', tool: 'Marker' })} disabled={!field1}>{t('👆 Selbst antippen')}</button>
-              {!me && <div className="muted small">{t('Warte auf deinen Standort … (Standort erlauben)')}</div>}
-            </>
-          )}
+                      {cur.id === 'treff' && (
+                        <>
+                          <button className="primary" onClick={meetHere} disabled={!field1 || !me}>{t('📍 Hier (mein Standort)')}</button>
+                          <button onClick={autoPoints} disabled={!field1}>{t('✨ Automatisch')}</button>
+                          <button onClick={draw({ kind: 'treffpunkt', tool: 'Marker' })} disabled={!field1}>{t('👆 Selbst antippen')}</button>
+                          {!me && <div className="muted small">{t('Warte auf deinen Standort … (Standort erlauben)')}</div>}
+                        </>
+                      )}
 
-          {cur.id === 'exit' && (
-            <>
-              <button className="primary" onClick={() => autoExits(4)} disabled={!field1}>{t('✨ 4 Fluchtpunkte automatisch')}</button>
-              <button onClick={draw({ kind: 'exit', tool: 'Marker' })} disabled={!field1}>{t('👆 Fluchtpunkte selbst setzen')}</button>
-              <div className="muted small">{features.filter((f) => f.properties.kind === 'exit').length} {t('von mindestens 4 Kandidaten gesetzt.')}</div>
-            </>
-          )}
+                      {cur.id === 'exit' && (
+                        <>
+                          <button className="primary" onClick={() => autoExits(4)} disabled={!field1}>{t('✨ 4 Fluchtpunkte automatisch')}</button>
+                          <button onClick={draw({ kind: 'exit', tool: 'Marker' })} disabled={!field1}>{t('👆 Fluchtpunkte selbst setzen')}</button>
+                          <div className="muted small">{features.filter((f) => f.properties.kind === 'exit').length} {t('von mindestens 4 Kandidaten gesetzt.')}</div>
+                        </>
+                      )}
 
-          {cur.id === 'klein' && (
-            <>
-            <div className="chips">
-              {([['aus', t('Nie')], ['auto', t('Automatisch')], ['manuell', t('Selbst zeichnen')]] as const).map(([v, t]) => (
-                <button key={v} type="button" className={`chip${shrink === v ? ' on' : ''}`} onClick={() => setZone('shrink_mode', v)}>{t}</button>
-              ))}
-            </div>
-            {shrink !== 'aus' && (
-              <>
-                <NumberRow label={t('Kleiner alle (Minuten, Jagd dauert {0})', { 0: durationText(huntMinutes(config)) })} value={config.zone.shrink_every_minutes} min={5} max={limits['zone.shrink_every_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_every_minutes', v)} />
-                <div className="muted small">{phases} {t('Phasen → das Spielfeld ändert sich')} {Math.max(0, phases - 1)}{t('-mal.')}</div>
-                {shrink === 'auto' && (
-                  <NumberRow label={t('Kleiner um (% Fläche je Schritt)')} value={config.zone.auto_shrink_percent} min={1} max={80} step={5} onChange={(v) => setZone('auto_shrink_percent', v)} />
-                )}
-                <NumberRow label={t('Vorher ankündigen (Minuten)')} value={config.zone.shrink_announce_minutes} min={0} max={limits['zone.shrink_announce_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_announce_minutes', v)} />
-                {shrink === 'auto' && <div className="muted small">{t('Es wird Richtung Fluchtpunkt kleiner (ohne Fluchtpunkt Richtung Mitte).')}</div>}
-                {shrink === 'manuell' && phases > 1 && (
-                  <div className="stack">
-                    {Array.from({ length: phases - 1 }, (_, i) => i + 2).map((p) => {
-                      const own = features.some((f) => f.properties.kind === 'spielfeld' && f.properties.day_index === p);
-                      return (
-                        <div key={p} className="phase-row">
-                          <span className="spacer">{own ? '✓' : '○'} {t('Phase')} {p}</span>
-                          <button className="small" onClick={() => copyShrunk(p, 25)}>{t('Vorherige −25 %')}</button>
-                          <button className="small" onClick={draw({ kind: 'spielfeld', tool: 'Polygon', phase: p })}>{t('✎ Zeichnen')}</button>
+                      {cur.id === 'klein' && (
+                        <>
+                        <div className="chips">
+                          {([['aus', t('Nie')], ['auto', t('Automatisch')], ['manuell', t('Selbst zeichnen')]] as const).map(([v, t]) => (
+                            <button key={v} type="button" className={`chip${shrink === v ? ' on' : ''}`} onClick={() => setZone('shrink_mode', v)}>{t}</button>
+                          ))}
                         </div>
-                      );
-                    })}
-                    <div className="muted small">{t('Tipp: „Vorherige −25 %“ legt eine kleinere Kopie an, deren Ecken du danach verschieben kannst.')}</div>
-                  </div>
-                )}
-                {phases > 1 && (
-                  <label className="field">
-                    <span>{t('Vorschau:')} {unitLabel} {preview} {phaseFields[preview - 1] ? `(${areaKm2(phaseFields[preview - 1]).toFixed(2)} km²)` : ''}</span>
-                    <input type="range" min={1} max={phases} value={preview} onChange={(e) => setPreview(+e.target.value)} />
-                  </label>
-                )}
-              </>
-            )}
-            </>
-          )}
+                        {shrink !== 'aus' && (
+                          <>
+                            <NumberRow label={t('Kleiner alle (Minuten, Jagd dauert {0})', { 0: durationText(huntMinutes(config)) })} value={config.zone.shrink_every_minutes} min={5} max={limits['zone.shrink_every_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_every_minutes', v)} />
+                            <div className="muted small">{phases} {t('Phasen → das Spielfeld ändert sich')} {Math.max(0, phases - 1)}{t('-mal.')}</div>
+                            {shrink === 'auto' && (
+                              <NumberRow label={t('Kleiner um (% Fläche je Schritt)')} value={config.zone.auto_shrink_percent} min={1} max={80} step={5} onChange={(v) => setZone('auto_shrink_percent', v)} />
+                            )}
+                            <NumberRow label={t('Vorher ankündigen (Minuten)')} value={config.zone.shrink_announce_minutes} min={0} max={limits['zone.shrink_announce_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_announce_minutes', v)} />
+                            {shrink === 'auto' && <div className="muted small">{t('Es wird Richtung Fluchtpunkt kleiner (ohne Fluchtpunkt Richtung Mitte).')}</div>}
+                            {shrink === 'manuell' && phases > 1 && (
+                              <div className="stack">
+                                {Array.from({ length: phases - 1 }, (_, i) => i + 2).map((p) => {
+                                  const own = features.some((f) => f.properties.kind === 'spielfeld' && f.properties.day_index === p);
+                                  return (
+                                    <div key={p} className="phase-row">
+                                      <span className="spacer">{own ? '✓' : '○'} {t('Phase')} {p}</span>
+                                      <button className="small" onClick={() => copyShrunk(p, 25)}>{t('Vorherige −25 %')}</button>
+                                      <button className="small" onClick={draw({ kind: 'spielfeld', tool: 'Polygon', phase: p })}>{t('✎ Zeichnen')}</button>
+                                    </div>
+                                  );
+                                })}
+                                <div className="muted small">{t('Tipp: „Vorherige −25 %“ legt eine kleinere Kopie an, deren Ecken du danach verschieben kannst.')}</div>
+                              </div>
+                            )}
+                            {phases > 1 && (
+                              <label className="field">
+                                <span>{t('Vorschau:')} {unitLabel} {preview} {phaseFields[preview - 1] ? `(${areaKm2(phaseFields[preview - 1]).toFixed(2)} km²)` : ''}</span>
+                                <input type="range" min={1} max={phases} value={preview} onChange={(e) => setPreview(+e.target.value)} />
+                              </label>
+                            )}
+                          </>
+                        )}
+                        </>
+                      )}
 
-          {cur.id === 'gefahr' && (
-            <>
-            <button onClick={loadHazards} disabled={!field1 || hazardBusy}>{hazardBusy ? t('Suche …') : t('🔎 Gefahrenstellen automatisch vorschlagen')}</button>
-            {hazards && hazards.length > 0 && (
-              <div className="stack">
-                <div className="row"><strong className="spacer">{hazards.length} {t('Vorschläge')}</strong><button className="small primary" onClick={() => takeHazards(hazards)}>{t('Alle übernehmen')}</button></div>
-                {hazards.map((h) => (
-                  <div key={h.key} className="phase-row">
-                    <span className="spacer">{restrictedInfo(h.type).icon} {h.name} <span className="muted small">({restrictedInfo(h.type).label})</span></span>
-                    <button className="small" onClick={() => takeHazards([h])}>{t('Übernehmen')}</button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <label className="field">
-              {t('Art der Gefahr')}
-              <select value={restrictedType} onChange={(e) => setRestrictedType(e.target.value)}>
-                {Object.entries(RESTRICTED_TYPES).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
-              </select>
-            </label>
-            <div className="tool-row">
-              <button onClick={draw({ kind: 'sperrzone', tool: 'Polygon', restrictedType })} disabled={!field1}>{t('✎ Fläche')}</button>
-              <button onClick={draw({ kind: 'sperrzone', tool: 'Line', restrictedType, widthM: lineWidth })} disabled={!field1}>{t('〰 Entlang Strasse/Gleis')}</button>
-            </div>
-            <NumberRow label={t('Breite bei Linien (m)')} value={lineWidth} min={5} max={200} step={5} onChange={setLineWidth} />
-            </>
-          )}
+                      {cur.id === 'gefahr' && (
+                        <>
+                        <button onClick={loadHazards} disabled={!field1 || hazardBusy}>{hazardBusy ? t('Suche …') : t('🔎 Gefahrenstellen automatisch vorschlagen')}</button>
+                        {hazards && hazards.length > 0 && (
+                          <div className="stack">
+                            <div className="row"><strong className="spacer">{hazards.length} {t('Vorschläge')}</strong><button className="small primary" onClick={() => takeHazards(hazards)}>{t('Alle übernehmen')}</button></div>
+                            {hazards.map((h) => (
+                              <div key={h.key} className="phase-row">
+                                <span className="spacer">{restrictedInfo(h.type).icon} {h.name} <span className="muted small">({restrictedInfo(h.type).label})</span></span>
+                                <button className="small" onClick={() => takeHazards([h])}>{t('Übernehmen')}</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <label className="field">
+                          {t('Art der Gefahr')}
+                          <select value={restrictedType} onChange={(e) => setRestrictedType(e.target.value)}>
+                            {Object.entries(RESTRICTED_TYPES).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
+                          </select>
+                        </label>
+                        <div className="tool-row">
+                          <button onClick={draw({ kind: 'sperrzone', tool: 'Polygon', restrictedType })} disabled={!field1}>{t('✎ Fläche')}</button>
+                          <button onClick={draw({ kind: 'sperrzone', tool: 'Line', restrictedType, widthM: lineWidth })} disabled={!field1}>{t('〰 Entlang Strasse/Gleis')}</button>
+                        </div>
+                        <NumberRow label={t('Breite bei Linien (m)')} value={lineWidth} min={5} max={200} step={5} onChange={setLineWidth} />
+                        </>
+                      )}
 
-          {cur.id === 'fertig' && (
+                      {i < steps.length - 2 && <button type="button" className={st.done || st.optional ? 'primary' : ''} onClick={() => goStep(i + 1)}>{st.done || st.optional ? t('Weiter →') : t('Überspringen →')}</button>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <h2 className="section-title">{t('Prüfen')}</h2>
+          <div className="stack">
             <>
               {issues.length === 0 && <div className="notice success">{t('Alles in Ordnung. Die Karte ist bereit.')}</div>}
               {issues.map((i, n) => <div key={n} className={`notice ${i.level === 'error' ? 'error' : 'warning'}`}>{i.text}</div>)}
@@ -1160,16 +1195,7 @@ export default function MapEditorPage() {
               )}
               {dirty && !setup && <button className="primary" onClick={save} disabled={busy || !loaded}>{busy ? t('Speichere …') : t('Karte speichern')}</button>}
             </>
-          )}
-
-          <div className="row wizard-nav">
-            <button onClick={() => goStep(stepIdx - 1)} disabled={stepIdx === 0}>{t('← Zurück')}</button>
-            <span className="spacer" />
-            {stepIdx < steps.length - 1 && (
-              <button className={cur.done || cur.optional ? 'primary' : ''} onClick={() => goStep(stepIdx + 1)}>
-                {cur.done || cur.optional ? t('Weiter →') : t('Überspringen →')}
-              </button>
-            )}
+          
           </div>
           {setup && (
             <div className="sticky-cta">

@@ -16,6 +16,8 @@ import { formatMinutes } from '../shared/format';
 import { PRESETS, configFromPreset } from '../shared/presets';
 import { validateConfig } from '../shared/validation';
 import { t, lazy } from '../i18n';
+import { Recommend } from '../components/ui';
+import { applyAll, recommendations } from '../shared/recommend';
 
 const PRESET_ART: Record<string, string> = {
   schnell_90min: '⚡',
@@ -188,6 +190,22 @@ export default function NewGamePage() {
     }
   }
 
+  const recs = recommendations(result.config);
+  const recOk = Object.values(recs).filter((r) => r.matches).length;
+  const recAll = Object.keys(recs).length;
+  const errors = result.issues.filter((i) => i.level === 'error').length;
+  const doneName = !!name.trim();
+  /** Checkliste oben: was schon erledigt ist und was noch fehlt. */
+  const progress: { label: string; done: boolean; sub: string }[] = [
+    { label: t('Name'), done: doneName, sub: doneName ? name.trim() : t('fehlt') },
+    { label: t('Spielart'), done: true, sub: presetId === 'eigenes' ? t('Eigenes Spiel') : t(PRESETS.find((x) => x.id === presetId)?.name ?? '') },
+    { label: t('Anpassen'), done: recOk === recAll, sub: t('{0}/{1} empfohlen', { 0: recOk, 1: recAll }) },
+    { label: t('Prüfung'), done: errors === 0, sub: errors ? t('{0} Fehler', { 0: errors }) : t('in Ordnung') },
+  ];
+  const todo = !doneName ? t('Noch zu tun: einen Namen eingeben.')
+    : errors ? t('Noch zu tun: die rot markierten Punkte bei der Prüfung beheben.')
+    : t('Alles bereit. Als Nächstes zeichnest du die Karte.');
+  const num = (n: number, done: boolean) => <span className={`n${done ? ' ok' : ''}`}>{done ? <Icon name="check" size={15} /> : n}</span>;
   const presets = ORDER.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is (typeof PRESETS)[number] => !!p);
   const c = result.config;
 
@@ -200,13 +218,29 @@ export default function NewGamePage() {
       </div>
       {guide && <Guide steps={GUIDE} onClose={closeGuide} />}
 
+      <div className="card create-progress">
+        <div className="cp-head"><strong>{t('Deine Checkliste')}</strong><span className="muted small">{t('{0} von {1} erledigt', { 0: progress.filter((x) => x.done).length, 1: progress.length })}</span></div>
+        <div className="cp-steps">
+          {progress.map((x, k) => (
+            <div key={x.label} className={`cp-step${x.done ? ' ok' : ''}`}>
+              <b>{x.done ? <Icon name="check" size={15} /> : k + 1}</b>
+              <span>{x.label}</span>
+              <small>{x.sub}</small>
+            </div>
+          ))}
+        </div>
+        <div className={`cp-todo${!doneName || errors ? '' : ' ok'}`}>{todo}</div>
+      </div>
+
       <form onSubmit={submit}>
-        <div className="step-head"><span className="n">1</span><h2>{t('Wie heisst euer Spiel?')}</h2></div>
+        <div className="step-head">{num(1, doneName)}<h2>{t('Wie heisst euer Spiel?')}</h2></div>
         <label className="field" data-guide="name">
           <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. Zürich Altstadt')} aria-label={t('Name des Spiels')} />
         </label>
+        <Recommend text={t('Den Ort als Namen, z. B. „Zürich Altstadt“. So wissen alle gleich, wo gespielt wird.')} done={doneName} />
 
-        <div className="step-head"><span className="n">2</span><h2>{t('Spielart wählen')}</h2></div>
+        <div className="step-head">{num(2, true)}<h2>{t('Spielart wählen')}</h2></div>
+        <Recommend text={t('Fürs erste Spiel „Stadtabend 3 h“. Die Vorlage stellt alles passend ein, du musst danach nichts mehr ändern.')} done={presetId === 'stadtabend_3h' && !changed} onApply={() => pickPreset('stadtabend_3h')} />
         <div className="preset-grid" data-guide="presets">
           {presets.map((p) => {
             const pc = presetConfig(p.id);
@@ -282,8 +316,9 @@ export default function NewGamePage() {
           {presetId === 'eigenes' && <span style={{ borderColor: 'var(--yellow)', color: 'var(--yellow)' }}>{t('✏️ eigenes Spiel')}</span>}
         </div>
 
-        <div className="step-head"><span className="n">3</span><h2>{t('Anpassen')} <span className="muted small" style={{ fontWeight: 400 }}>{t('(freiwillig)')}</span></h2></div>
+        <div className="step-head">{num(3, recOk === recAll)}<h2>{t('Anpassen')} <span className="muted small" style={{ fontWeight: 400 }}>{t('(freiwillig)')}</span></h2></div>
         <div data-guide="adjust">
+          <Recommend text={t('{0} von {1} Einstellungen sind wie empfohlen. Die Empfehlungen passen zur Spieldauer und zur Zahl der Spieler.', { 0: recOk, 1: recAll })} done={recOk === recAll} onApply={() => edit(applyAll(c))} label={t('Alle übernehmen')} />
           <QuickSettings config={c} onChange={edit} />
           <button type="button" className="block" style={{ margin: '4px 0 10px' }} onClick={() => void storeTemplate()}>⭐ {t('Diese Einstellungen als Variante speichern')}</button>
           {saveMsg && <div className="notice small" style={{ marginBottom: 10 }} onClick={() => setSaveMsg(null)}>{saveMsg}</div>}
@@ -294,6 +329,7 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
+              <Recommend text={t('Keine nötig, die App regelt alles. Nur ergänzen, was euch zusätzlich wichtig ist.')} done={config.extras.rules.length === 0} />
               <ExtraRules bare rules={config.extras.rules} onChange={(rules) => edit({ ...config, extras: { ...config.extras, rules } })} />
             </div>
           </details>
@@ -304,6 +340,7 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
+              <Recommend text={groups.length > 0 ? t('Einen Termin setzen und die Gruppe wählen: dann sehen alle in der Gruppe, wann es losgeht.') : t('Einen Termin setzen: dann sehen alle in der Lobby, wann es losgeht.')} done={!!startAt && (groups.length === 0 || !!groupId)} />
               <div className="field">
                 <span>{t('Geplanter Start (nur zur Info, gestartet wird in der Lobby)')}</span>
                 <div className="date-row">
@@ -331,13 +368,14 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
+              <Recommend text={t('Nicht nötig. Die Einstellungen oben reichen für ein gutes Spiel.')} done />
               {editError && <div className="notice error">{editError}</div>}
               <ConfigEditor config={c} baseline={baseline} problemPaths={problemPaths} onChange={edit} />
             </div>
           </details>
         </div>
 
-        <div className="step-head"><span className="n">4</span><h2>{t('Karte zeichnen')}</h2></div>
+        <div className="step-head">{num(4, errors === 0)}<h2>{t('Prüfen, dann Karte zeichnen')}</h2></div>
 
         <div style={{ marginTop: 12 }} data-guide="issues"><IssueList issues={result.issues} compact /></div>
 
