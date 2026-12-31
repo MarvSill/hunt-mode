@@ -19,10 +19,6 @@ export default function MapSettingsBox() {
         <input type="checkbox" checked={s.tilt} onChange={(e) => setMapSettings({ tilt: e.target.checked })} />
         <span>{t('3D-Ansicht im Spiel (geneigt, mit Gebäuden)')}</span>
       </label>
-      <label className="check">
-        <input type="checkbox" checked={s.north} onChange={(e) => setMapSettings({ north: e.target.checked })} />
-        <span>{t('Karte immer nach Norden ausrichten (nicht drehen)')}</span>
-      </label>
       <div className="muted small">{t('Kartenart oben links, 3D mit „3D“, Norden mit „N“.')}</div>
     </div>
   );

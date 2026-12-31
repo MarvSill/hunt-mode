@@ -11,8 +11,6 @@ export interface MapSettings {
   style: MapStyleId;
   /** Karte im Spiel und in der Wiederholung geneigt mit 3D-Gebäuden. */
   tilt: boolean;
-  /** Karte zeigt immer nach Norden (kein Drehen). */
-  north: boolean;
   /** Symbole der Gefahrenzonen anzeigen (die Zonen selbst sind immer zu sehen). */
   dangerIcons: boolean;
 }
@@ -33,7 +31,7 @@ export const MAP_STYLES: { id: Exclude<MapStyleId, 'auto'>; label: string; hint:
 ];
 
 const KEY = 'hm-map';
-const DEFAULTS: MapSettings = { style: 'klassisch', tilt: false, north: false, dangerIcons: true };
+const DEFAULTS: MapSettings = { style: 'klassisch', tilt: false, dangerIcons: true };
 
 function load(): MapSettings {
   try {

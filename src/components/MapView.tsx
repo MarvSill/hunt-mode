@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bbox, circle, pointOnFeature } from '@turf/turf';
 import { ZONE_INFO, type MapFeature } from '../lib/engine';
 import { restrictedInfo } from '../lib/geo';
-import { resolveStyle, setMapSettings, useMapSettings } from '../lib/mapStyle';
+import { resolveStyle, useMapSettings } from '../lib/mapStyle';
 import MapStylePicker from './MapStylePicker';
 import { t } from '../i18n';
 import { esc } from './leafletZones';
@@ -48,6 +48,8 @@ interface Props {
   fullTop?: ReactNode;
   /** Meldet, ob die Karte gerade im Vollbild ist. */
   onFullscreen?: (on: boolean) => void;
+  /** Spielansicht: Karte füllt den Platz, fullTop immer oben, ohne Vollbild- und Zoom-Knöpfe. */
+  fill?: boolean;
   /** Eigene Ebenen und Knöpfe auf der Karte (z. B. Zeichnen der Hunter). styleVer ändert sich bei jedem neuen Kartenstil. */
   overlay?: (map: maplibregl.Map, styleVer: number) => ReactNode;
 }
@@ -204,12 +206,11 @@ function addOverlays(m: maplibregl.Map, dark: boolean, tilt: boolean) {
   m.addLayer({ id: 'hm-lines', type: 'line', source: 'hm-lines', paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.75 } });
 }
 
-/** Eigene Knöpfe: Vollbild, auf das Spielfeld, immer nach Norden. 3D geht mit zwei Fingern (Häuser erscheinen dann von selbst). */
+/** Eigene Knöpfe: Vollbild (nicht im Spiel), auf das Spielfeld, einmal nach Norden drehen. 3D geht mit zwei Fingern. */
 class Buttons implements maplibregl.IControl {
   private box?: HTMLDivElement;
-  northBtn?: HTMLButtonElement;
   fullBtn?: HTMLButtonElement;
-  constructor(private opts: { toggleFull: () => void; fit: () => void; north: () => boolean }) {}
+  constructor(private opts: { toggleFull?: () => void; fit: () => void; north: () => void }) {}
   onAdd() {
     const box = document.createElement('div');
     box.className = 'maplibregl-ctrl maplibregl-ctrl-group hm-map-buttons';
@@ -223,11 +224,11 @@ class Buttons implements maplibregl.IControl {
       box.appendChild(b);
       return b;
     };
-    this.fullBtn = btn('⛶', t('Vollbild'), () => this.opts.toggleFull());
+    const full = this.opts.toggleFull;
+    if (full) this.fullBtn = btn('⛶', t('Vollbild'), () => full());
     btn('⌖', t('Auf das Spielfeld zoomen'), () => this.opts.fit());
-    const n = btn('N', t('Immer nach Norden ausrichten'), () => setMapSettings({ north: !this.opts.north() }));
-    n.classList.toggle('on', this.opts.north());
-    this.northBtn = n;
+    // Nur einmal nach Norden drehen, danach lässt sich die Karte wieder frei drehen.
+    btn('N', t('Nach Norden drehen'), () => this.opts.north());
     this.box = box;
     return box;
   }
@@ -236,7 +237,7 @@ class Buttons implements maplibregl.IControl {
   }
 }
 
-export default function MapView({ zones, markers, lines, onClick, fitKey, height = '60dvh', showDay, children, fullTop, onFullscreen, overlay }: Props) {
+export default function MapView({ zones, markers, lines, onClick, fitKey, height = '60dvh', showDay, children, fullTop, onFullscreen, overlay, fill = false }: Props) {
   const [mapObj, setMapObj] = useState<maplibregl.Map | null>(null);
   const [styleVer, setStyleVer] = useState(0);
   const settings = useMapSettings();
@@ -389,9 +390,13 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
       maxPitch: 70,
       attributionControl: { compact: true },
     });
-    // Nur Zoom-Knöpfe: Norden gibt es einmal (Knopf "N"), 3D mit zwei Fingern.
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    buttons.current = new Buttons({ toggleFull: () => { fullRef.current = !fullRef.current; setFull(fullRef.current); }, fit: () => fit(true), north: () => settingsRef.current.north });
+    // Zoom-Knöpfe nur ausserhalb des Spiels (im Spiel zoomt man mit zwei Fingern).
+    if (!fill) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    buttons.current = new Buttons({
+      toggleFull: fill ? undefined : () => { fullRef.current = !fullRef.current; setFull(fullRef.current); },
+      fit: () => fit(true),
+      north: () => m.easeTo({ bearing: 0, duration: 400 }),
+    });
     m.addControl(buttons.current, 'top-right');
     m.on('click', (e) => clickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     // Häuser in 3D, sobald die Karte geneigt ist (zwei Finger nach oben schieben).
@@ -448,23 +453,6 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
   // Symbole der Gefahrenzonen ein/aus
   useEffect(() => { drawZones(); }, [settings.dangerIcons]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Immer nach Norden: Drehen sperren und auf Norden stellen.
-  useEffect(() => {
-    const m = map.current;
-    if (!m) return;
-    buttons.current?.northBtn?.classList.toggle('on', settings.north);
-    if (settings.north) {
-      m.dragRotate.disable();
-      m.touchZoomRotate.disableRotation();
-      m.keyboard.disableRotation();
-      m.easeTo({ bearing: 0, duration: 400 });
-    } else {
-      m.dragRotate.enable();
-      m.touchZoomRotate.enableRotation();
-      m.keyboard.enableRotation();
-    }
-  }, [settings.north]);
-
   // 3D an/aus
   useEffect(() => {
     const m = map.current;
@@ -496,9 +484,9 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
   useEffect(() => () => document.body.classList.remove('no-scroll'), []);
 
   return (
-    <div className={`map-wrap${full ? ' map-fullscreen' : ''}`}>
-      <div ref={el} className="map" style={{ height }} />
-      {full && fullTop ? <div className="map-overlay-top">{fullTop}</div> : <div className="map-overlay-tl"><MapStylePicker /></div>}
+    <div className={`map-wrap${full ? ' map-fullscreen' : ''}${fill ? ' map-fill' : ''}`}>
+      <div ref={el} className="map" style={{ height: fill ? '100%' : height }} />
+      {(full || fill) && fullTop ? <div className="map-overlay-top">{fullTop}</div> : <div className="map-overlay-tl"><MapStylePicker /></div>}
       {children && <div className="map-overlay-bl">{children}</div>}
       {overlay && mapObj && styleVer > 0 && overlay(mapObj, styleVer)}
     </div>

@@ -58,12 +58,12 @@ export function ensureNotifyPermission(): Promise<boolean> {
 const CHANNEL = 'hunt-alarm-v2';
 
 /** Meldung als Benachrichtigung des Handys zeigen (Ton und Vibration kommen vom Handy, auch bei gesperrtem Bildschirm). */
-export async function nativeNotify(id: number, title: string, body: string): Promise<boolean> {
+export async function nativeNotify(id: number, title: string, body: string, url?: string): Promise<boolean> {
   if (!isNative) return false;
   try {
     if (!(await ensureNotifyPermission())) return false;
     const { LocalNotifications } = await import('@capacitor/local-notifications');
-    await LocalNotifications.schedule({ notifications: [{ id: id % 2147483647, title, body, channelId: CHANNEL, autoCancel: true }] });
+    await LocalNotifications.schedule({ notifications: [{ id: id % 2147483647, title, body, channelId: CHANNEL, autoCancel: true, extra: url ? { url } : undefined }] });
     return true;
   } catch (err) {
     console.warn('[hm-notify]', err);
@@ -95,3 +95,13 @@ export async function notifyAllowed(): Promise<boolean | null> {
 
 /** Öffentliche Adresse der Web-App (für Einladungslinks auch aus der Handy-App). */
 export const PUBLIC_URL = 'https://marvsill.github.io/hunt-mode';
+
+/** Tipp auf eine Benachrichtigung des Handys: direkt dorthin (z. B. in den Chat des Spiels). */
+export function onNotificationTap(go: (url: string) => void) {
+  if (!isNative) return;
+  void import('@capacitor/local-notifications').then(({ LocalNotifications }) =>
+    LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
+      const url = (a.notification.extra as { url?: string } | undefined)?.url;
+      if (url) go(url);
+    }));
+}

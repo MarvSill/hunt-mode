@@ -34,7 +34,7 @@ export function useRadarAlarm(radar: { distance_m: number; near: boolean | null;
     if (near && was.current !== true) {
       // Lauter Alarm wie bei einer Blitzjagd (Ton, Lautstärke und Vibration aus den eigenen Alarm-Einstellungen).
       ring('blitzjagd');
-      if (isNative) void nativeNotify(Math.floor(Date.now() / 1000) % 2147483647, t('Nähe-Radar'), t('Hunter näher als {0} m!', { 0: radar?.distance_m ?? 0 }));
+      if (isNative && document.visibilityState !== 'visible') void nativeNotify(Math.floor(Date.now() / 1000) % 2147483647, t('Nähe-Radar'), t('Hunter näher als {0} m!', { 0: radar?.distance_m ?? 0 }));
     }
     was.current = near;
   }, [active, near, radar?.distance_m]);

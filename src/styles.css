@@ -969,3 +969,38 @@ html:has(.wiz-page), body:has(.wiz-page) { overscroll-behavior: none; }
 /* Tastatur offen: auch die Hauptleiste unten weg (sonst liegt sie in der Handy-App über dem Eingabefeld, z. B. im Gruppenchat). */
 body.kb-open .nav { display: none; }
 body.kb-open:has(.nav) .app, body.kb-open .app.with-nav { padding-bottom: 16px; }
+
+/* Spiel: Karte im ganzen Bildschirm (über der Leiste unten), alles Wichtige direkt auf der Karte. */
+body:has(.play-full) { overflow: hidden; overscroll-behavior: none; }
+.app.play.play-full { padding: 0; }
+.play-map { position: fixed; left: 0; right: 0; top: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 1; }
+.play .play-map .map-box, .play .play-map .map-wrap { height: 100%; margin: 0; }
+.play .play-map .map-box .map { height: 100% !important; min-height: 0; border-radius: 0; }
+.map-fill .map-overlay-top { top: calc(env(safe-area-inset-top) + 8px); left: 10px; right: 10px; max-height: 58%; overflow-y: auto; pointer-events: none; }
+.map-fill .map-overlay-top > * > * { pointer-events: auto; }
+.hud { display: flex; flex-direction: column; gap: 6px; }
+.hud .notice, .hud .card { margin: 0 !important; }
+.hud-row { display: flex; align-items: center; gap: 8px; }
+.hud-row .spacer { flex: 1; }
+.hud-me { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 900; font-size: 15px;
+  background: rgba(13,17,23,.85); border: 2px solid var(--border); color: var(--text); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.hud-row .sos { min-height: 42px; border-radius: 14px; box-shadow: 0 6px 18px rgba(229,51,61,.45); }
+.map-fill .maplibregl-ctrl-top-right { top: 50%; transform: translateY(-50%); right: 4px; }
+.map-fill .hm-map-buttons button { width: 42px; height: 42px; }
+.map-fill .map-overlay-bl { left: 10px; right: 64px; bottom: 12px; max-width: none; }
+.map-actions-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.map-fill .draw-pen { bottom: 12px; right: 10px; }
+.map-fill .draw-bar { bottom: 70px; }
+.play-banners:not(:empty) { margin-bottom: 8px; }
+
+/* Anzeigen = flache dunkle Kapseln (nicht antippbar). */
+.map-fill span.map-chip { background: rgba(13,17,23,.84); color: #fff; border: 0; box-shadow: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.map-fill span.map-chip.green { background: rgba(26,110,56,.92); }
+.map-fill span.map-chip.red { background: rgba(200,30,40,.92); }
+.map-fill span.map-chip.yellow { background: rgba(120,84,10,.92); color: #ffe1a1; }
+/* Knöpfe = gefüllte Flächen mit Rand und Schatten (immer gleich). */
+.map-fill button.map-chip { min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 15px; font-weight: 800; opacity: 1;
+  background: var(--surface); color: var(--text); border: 1.5px solid rgba(255,255,255,.22); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.map-fill button.map-chip.primary-chip, .map-fill button.map-chip.blitz { background: var(--grad); color: #fff; border-color: transparent; }
+.map-fill button.map-chip:disabled { opacity: .5; }
+.hud-row .map-chip { white-space: nowrap; }

@@ -1477,4 +1477,8 @@ export const en: Record<string, string> = {
   "Spiel pausiert. Nur Nötiges ändern, alle bekommen eine Meldung.": "Game paused. Change only what’s needed; everyone is notified.",
   "Blockieren: im Chat lange auf eine Nachricht drücken.": "To block: long-press a message in the chat.",
   "Öffnet um {0}. Wer bis {1} frei im Kreis ist, ist gerettet.": "Opens at {0}. Anyone free in the circle by {1} is safe.",
+  "Nach Norden drehen": "Turn to north",
+  "Warte auf {0}": "Waiting for {0}",
+  "Chat: mit den Huntern. Mehr: Meldungen, Alarm, Regeln.": "Chat: with the hunters. More: messages, alarm, rules.",
+  "Chat: mit jedem Spieler und dem Hunter-Team. Mehr: Meldungen, Alarm, Regeln.": "Chat: with each player and the hunter team. More: messages, alarm, rules.",
 };

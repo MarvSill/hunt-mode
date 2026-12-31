@@ -67,18 +67,3 @@ export default function SpectatorPanel({ s, now }: { s: GameState; now: number }
   );
 }
 
-/** Zuschauer: neben der Karte, wer welcher Buchstabe ist. */
-export function SpectatorLegend({ s }: { s: GameState }) {
-  const list = s.participants.filter((p) => (p.role === 'spieler' || p.role === 'hunter') && p.tag);
-  if (list.length === 0) return null;
-  return (
-    <div className="spectator-legend" aria-label={t('Wer ist wer')}>
-      {list.map((p) => (
-        <span key={p.id} className="legend-item">
-          <span className="legend-tag" style={{ background: colorFor(s, p.id) }}>{p.tag}</span>
-          <span className={['aktiv', 'ausserhalb'].includes(p.state) || p.role === 'hunter' ? '' : 'muted'}>{p.name}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
