@@ -1716,7 +1716,7 @@ export const fr: Record<string, string> = {
   "B hat einen Joker eingesetzt. Beim nächsten Ping fehlt B. Das seht ihr in den Meldungen.": "B a utilisé un joker. Au prochain ping, B manquera. Vous le voyez dans les messages.",
   "B setzt „Regeneration“ ein und ist 10 Minuten vor Pings geschützt.": "B utilise « Régénération » et est protégé des pings pendant 10 minutes.",
   "Blitzjagd auf A": "Chasse éclair sur A",
-  "Eine Blitzjagd auf A: Die Hunter sehen A sofort und dürfen noch 2 Mal nachfragen, wo A ist (rot umrandet). Blitzjagd-Pings sehen nur die Hunter. Jetzt schnell weg!": "Une chasse éclair sur A : les Hunters voient A tout de suite et peuvent demander encore 2 fois où est A (entouré de rouge). Seuls les Hunters voient les pings de chasse éclair. Vite, pars !",
+  "Eine Blitzjagd auf dich: Die Hunter sehen dich sofort und dürfen noch 2 Mal nachfragen, wo du bist. Diese Pings siehst du auch (rot umrandet), die anderen Spieler nicht. Jetzt schnell weg!": "Une chasse éclair sur toi : les Hunters te voient tout de suite et peuvent demander encore 2 fois où tu es. Tu vois aussi ces pings (entourés de rouge), les autres joueurs non. Vite, pars !",
   "H1 startet eine Blitzjagd auf A: A wird sofort geortet, dann noch 2 Mal per Tippen auf die Karte. Zeitlimit: 2 × Ping-Abstand. So kommt ihr nah heran.": "H1 lance une chasse éclair sur A : A est localisé tout de suite, puis encore 2 fois d’un tap sur la carte. Limite : 2 × l’intervalle des pings. Ainsi, vous vous rapprochez.",
   "Die Hunter starten eine Blitzjagd: A wird mehrmals kurz hintereinander geortet.": "Les Hunters lancent une chasse éclair : A est localisé plusieurs fois coup sur coup.",
   "Fang!": "Attrapé !",

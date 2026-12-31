@@ -86,7 +86,7 @@ function events(): Ev[] {
       hunter: t('B hat einen Joker eingesetzt. Beim nächsten Ping fehlt B. Das seht ihr in den Meldungen.'),
       zuschauer: t('B setzt „Regeneration“ ein und ist 10 Minuten vor Pings geschützt.') } },
     { m: 35, key: 'blitz', title: t('Blitzjagd auf A'), text: {
-      spieler: t('Eine Blitzjagd auf A: Die Hunter sehen A sofort und dürfen noch 2 Mal nachfragen, wo A ist (rot umrandet). Blitzjagd-Pings sehen nur die Hunter. Jetzt schnell weg!'),
+      spieler: t('Eine Blitzjagd auf dich: Die Hunter sehen dich sofort und dürfen noch 2 Mal nachfragen, wo du bist. Diese Pings siehst du auch (rot umrandet), die anderen Spieler nicht. Jetzt schnell weg!'),
       hunter: t('H1 startet eine Blitzjagd auf A: A wird sofort geortet, dann noch 2 Mal per Tippen auf die Karte. Zeitlimit: 2 × Ping-Abstand. So kommt ihr nah heran.'),
       zuschauer: t('Die Hunter starten eine Blitzjagd: A wird mehrmals kurz hintereinander geortet.') } },
     { m: 45, key: 'fang', title: t('Fang!'), text: {
@@ -160,7 +160,7 @@ export default function SimulationPage() {
   const markers = useMemo<Marker[]>(() => {
     if (!view) return [];
     const list: Marker[] = [];
-    const seenPings = PINGS.filter((p) => p.m <= mm && (view !== 'spieler' || !p.blitz));
+    const seenPings = PINGS.filter((p) => p.m <= mm && (view !== 'spieler' || !p.blitz || p.who === 'A'));
     const byWho = new Map<Who, typeof PINGS>();
     for (const p of seenPings) byWho.set(p.who, [...(byWho.get(p.who) ?? []), p]);
     for (const [who, ps] of byWho) {

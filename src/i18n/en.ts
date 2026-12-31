@@ -1716,7 +1716,7 @@ export const en: Record<string, string> = {
   "B hat einen Joker eingesetzt. Beim nächsten Ping fehlt B. Das seht ihr in den Meldungen.": "B used a joker. B will be missing from the next ping. You’ll see this in the messages.",
   "B setzt „Regeneration“ ein und ist 10 Minuten vor Pings geschützt.": "B uses “Regeneration” and is protected from pings for 10 minutes.",
   "Blitzjagd auf A": "Blitz hunt on A",
-  "Eine Blitzjagd auf A: Die Hunter sehen A sofort und dürfen noch 2 Mal nachfragen, wo A ist (rot umrandet). Blitzjagd-Pings sehen nur die Hunter. Jetzt schnell weg!": "A blitz hunt on A: the hunters see A right away and may ask 2 more times where A is (red ring). Only the hunters see blitz pings. Get away fast!",
+  "Eine Blitzjagd auf dich: Die Hunter sehen dich sofort und dürfen noch 2 Mal nachfragen, wo du bist. Diese Pings siehst du auch (rot umrandet), die anderen Spieler nicht. Jetzt schnell weg!": "A blitz hunt on you: the hunters see you right away and may ask 2 more times where you are. You see these pings too (red ring), the other players don’t. Get away fast!",
   "H1 startet eine Blitzjagd auf A: A wird sofort geortet, dann noch 2 Mal per Tippen auf die Karte. Zeitlimit: 2 × Ping-Abstand. So kommt ihr nah heran.": "H1 starts a blitz hunt on A: A is located right away, then 2 more times with a tap on the map. Time limit: 2 × ping interval. That’s how you get close.",
   "Die Hunter starten eine Blitzjagd: A wird mehrmals kurz hintereinander geortet.": "The hunters start a blitz hunt: A is located several times in quick succession.",
   "Fang!": "Catch!",
