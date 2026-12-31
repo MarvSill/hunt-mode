@@ -389,6 +389,7 @@ export default function PlayPage() {
     if (sosAsk) return setSosAsk(false);
     if (sheet) return setSheet(null);
     if (blitzOpen) return setBlitzOpen(false);
+    if (tab === 'chat' && chatOpen && role === 'hunter') return setChatOpen(null);
     if (tab !== 'karte') return openTab('karte');
     navigate('/');
   };
@@ -671,7 +672,7 @@ export default function PlayPage() {
             )}
           </div>
 
-          <div className="tab-panel" style={{ display: tab === 'aktionen' ? 'block' : 'none' }}>
+          <div className="tab-panel aktionen" style={{ display: tab === 'aktionen' ? 'block' : 'none' }}>
             {role === 'spieler' && <PlayerPanel s={s} now={now} act={act} pos={pos} />}
             {role === 'hunter' && <HunterPanel s={s} now={now} act={act} pos={pos} onBlitz={() => setBlitzOpen(true)} />}
             {role === 'zuschauer' && <SpectatorPanel s={s} now={now} />}
