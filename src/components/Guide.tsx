@@ -9,17 +9,17 @@ export function GuideBuddy({ size = 64, mood = 'talk' }: { size?: number; mood?:
   return (
     <svg className={`guide-buddy ${mood}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <linearGradient id="gb-visor" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#0f9e90" /><stop offset="1" stopColor="#1fc2b0" /></linearGradient>
+        <linearGradient id="gb-visor" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#0a6f7a" /><stop offset="1" stopColor="#118b96" /></linearGradient>
         <linearGradient id="gb-hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b3850" /><stop offset="1" stopColor="#161d2a" /></linearGradient>
         <clipPath id="gb-vclip"><rect x="19" y="23" width="26" height="9" rx="4.5" /></clipPath>
       </defs>
-      <circle className="gb-ring" cx="32" cy="30" r="22" fill="none" stroke="#22c7b8" strokeWidth="1.5" />
+      <circle className="gb-ring" cx="32" cy="30" r="22" fill="none" stroke="#16a2ad" strokeWidth="1.5" />
       <ellipse cx="32" cy="61" rx="15" ry="2.5" fill="rgba(0,0,0,.45)" />
       <path d="M11 61c0-11 9-18 21-18s21 7 21 18z" fill="url(#gb-hood)" stroke="#34415a" strokeWidth="1.2" />
       <path d="M28 45l-1 8M36 45l1 8" stroke="#c3ccd8" strokeWidth="1.3" strokeLinecap="round" opacity=".6" />
       <circle cx="27" cy="54" r="1.3" fill="#c3ccd8" opacity=".7" /><circle cx="37" cy="54" r="1.3" fill="#c3ccd8" opacity=".7" />
       <path d="M45 11l4-6" stroke="#34415a" strokeWidth="2" strokeLinecap="round" />
-      <circle className="gb-ping" cx="49.5" cy="4.8" r="2.4" fill="#22c7b8" />
+      <circle className="gb-ping" cx="49.5" cy="4.8" r="2.4" fill="#16a2ad" />
       <path d="M32 8c11 0 19 8 19 20 0 9-5 16-11 19H24c-6-3-11-10-11-19 0-12 8-20 19-20z" fill="url(#gb-hood)" stroke="#34415a" strokeWidth="1.2" />
       <path d="M32 15c8 0 13 6 13 13 0 7-5 13-13 13s-13-6-13-13c0-7 5-13 13-13z" fill="#0a0d13" />
       <g className="gb-visor">
@@ -29,7 +29,7 @@ export function GuideBuddy({ size = 64, mood = 'talk' }: { size?: number; mood?:
           ? <g stroke="#0a0d13" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M24 29l2.5-2.5L29 29" /><path d="M35 29l2.5-2.5L40 29" /></g>
           : <g className="gb-eyes" fill="#0a0d13"><rect x="24.5" y="25.5" width="4.5" height="4" rx="2" /><rect x="35" y="25.5" width="4.5" height="4" rx="2" /></g>}
       </g>
-      <path className="gb-mouth" d="M29 36.5h6" stroke="#1fc2b0" strokeWidth="2" strokeLinecap="round" />
+      <path className="gb-mouth" d="M29 36.5h6" stroke="#118b96" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
