@@ -311,3 +311,4 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Gruppe verlassen nur nach Bestätigen (Fenster mit „Ja, Gruppe verlassen“ / „Abbrechen“).
 - 2026-12-31 Ping-Abstand kurzer Spiele (Marvin): unter 20 min alle 3 min, 20 bis unter 30 min alle 4 min, ab 30 min alle 5 min.
 - 2026-12-31 Karte fertig: Knopf heisst „Karte fertig · Mitspieler einladen“ (statt „Passt so: Freunde einladen“).
+- 2026-12-31 Probelauf mit Vorspulen entfernt (Marvin: bringt nichts): kein Knopf mehr in der Lobby, keine Vorspul-Knöpfe im Spiel. Server-Teil bleibt unbenutzt stehen.
