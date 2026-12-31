@@ -76,6 +76,7 @@ export default function App() {
         <Route path="/gruppen/:id" element={<GroupPage />} />
         <Route path="/gruppe/:code" element={<GroupsPage />} />
         <Route path="/profil" element={<ProfilePage />} />
+        <Route path="/profil/:teil" element={<ProfilePage />} />
         <Route path="/hilfe" element={<IntroPage />} />
         <Route path="/datenschutz" element={<PrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

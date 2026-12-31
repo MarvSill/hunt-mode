@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { STATUS_LABELS } from '../lib/games';
 import { appUrl, db, errorText } from '../lib/supabase';
 import { MessageList } from '../play/Chat';
 import Loader from '../components/Loader';
+import { Avatar, AvatarStack, Chip, ListBox, ListRow, PageHeader, SectionTitle, Segmented, StatusChip } from '../components/ui';
 import { t, locale } from '../i18n';
 
 interface Group { id: string; name: string; description: string | null; invite_code: string; owner_id: string; members_can_create_games: boolean }
@@ -21,6 +21,7 @@ export default function GroupPage() {
   const [games, setGames] = useState<GGame[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<'chat' | 'spiele' | 'mitglieder'>('chat');
 
   async function load() {
     if (!id) return;
@@ -66,104 +67,116 @@ export default function GroupPage() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  const roleLabel = (r: string) => (r === 'besitzer' ? t('Besitzer') : r === 'admin' ? t('Admin') : t('Mitglied'));
+  const nextGame = current[0];
+  const nextLobby = nextGame && ['entwurf', 'geplant', 'lobby'].includes(nextGame.status);
+
   return (
     <div className="app">
-      <div className="topbar">
-        <Link to="/gruppen" className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>
-        <h1>{g.name}</h1>
-      </div>
+      <PageHeader back="/gruppen" title={<span style={{ fontSize: 24 }}>{g.name}</span>}
+        sub={t('{0} Mitglieder · du bist {1}', { 0: members.length, 1: roleLabel(myRole ?? 'mitglied') })}
+        right={<button type="button" className="iconbtn" aria-label={t('Einladung teilen')} onClick={share}><Icon name="share" size={20} /></button>} />
       {err && <div className="notice error" style={{ marginBottom: 12 }}>{err}</div>}
-      <div className="card stack">
-        <div className="muted small" style={{ textAlign: 'center' }}>{t('Einladungs-Code')}</div>
-        <div className="code-big">{g.invite_code}</div>
-        <button onClick={share}>{copied ? t('Kopiert!') : t('Einladung teilen')}</button>
-        {owner && (
-          <label className="check">
-            <input type="checkbox" checked={g.members_can_create_games}
-              onChange={async (e) => { await db().from('groups').update({ members_can_create_games: e.target.checked }).eq('id', g.id); await load(); }} />
-            <span>{t('Alle Mitglieder dürfen Gruppenspiele erstellen')}</span>
-          </label>
-        )}
+
+      <div className="card row" style={{ flexWrap: 'nowrap', padding: '12px 14px' }}>
+        <AvatarStack people={members.map((m) => ({ name: m.display_name, id: m.user_id }))} max={6} />
+        <span className="spacer" />
+        <button type="button" className="small" onClick={share} aria-label={t('Einladungs-Code')} style={{ letterSpacing: '.15em', fontVariantNumeric: 'tabular-nums' }}>
+          {copied ? t('Kopiert!') : g.invite_code} <Icon name="copy" size={15} />
+        </button>
       </div>
 
-      <h2>{t('Spiele der Gruppe')}</h2>
-      <div className="card">
-        <ul className="list">
-          {current.map((x) => {
-            const lobby = ['entwurf', 'geplant', 'lobby'].includes(x.status);
-            return (
-              <li key={x.id}>
-                <span className="spacer">{x.name} {lobby && <span className="muted small">{t('Code')} {x.code}</span>}</span>
-                <span className="badge">{STATUS_LABELS[x.status] ?? x.status}</span>
-                {lobby
-                  ? <Link to={`/beitreten/${x.code}`} className="button small">{t('Beitreten')}</Link>
-                  : <Link to={`/spiel/${x.id}`} className="button small">{t('Öffnen')}</Link>}
-              </li>
-            );
-          })}
-          {current.length === 0 && <li className="muted small">{t('Gerade kein offenes Spiel. Erstelle ein Spiel und ordne es dieser Gruppe zu.')}</li>}
-        </ul>
-      </div>
-      {past.length > 0 && (
-        <details className="acc">
-          <summary>
-            <span className="ico" aria-hidden="true">🗄️</span>
-            <span className="spacer"><span className="t">{t('Verlauf')}</span><span className="s" style={{ display: 'block' }}>{t('{0} vergangene Spiele', { 0: past.length })}</span></span>
-            <Icon name="chevron" className="chev" />
-          </summary>
-          <div className="body">
-            <ul className="list">
-              {past.map((x) => (
-                <li key={x.id}>
-                  <span className="spacer">{x.name}{x.start_at && <span className="muted small"> · {new Date(x.start_at).toLocaleDateString(locale())}</span>}</span>
-                  <span className="badge">{STATUS_LABELS[x.status] ?? x.status}</span>
-                  <Link to={`/spiel/${x.id}`} className="button small ghost">{t('Ergebnis')}</Link>
-                </li>
-              ))}
-            </ul>
+      {nextGame && (
+        <div className="card" style={{ borderColor: 'rgba(96,165,250,.35)' }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <StatusChip status={nextGame.status} />
+            {nextGame.start_at && <span className="small muted">{new Date(nextGame.start_at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}</span>}
           </div>
-        </details>
+          <div style={{ fontWeight: 800, marginTop: 8 }}>{nextGame.name}</div>
+          {nextLobby && <div className="small muted">{t('Code {0}', { 0: nextGame.code })}</div>}
+          {nextLobby
+            ? <Link to={`/beitreten/${nextGame.code}`} className="button primary small block" style={{ marginTop: 10 }}>{t('Mitspielen')}</Link>
+            : <Link to={`/spiel/${nextGame.id}`} className="button small block" style={{ marginTop: 10 }}>{t('Öffnen')}</Link>}
+        </div>
       )}
 
-      <h2>{t('Mitglieder (')}{members.length})</h2>
-      <div className="card">
-        <ul className="list">
-          {members.map((m) => (
-            <li key={m.user_id}>
-              <div className="avatar">{m.display_name.charAt(0).toUpperCase()}</div>
-              <div className="spacer"><div>{m.display_name}</div><div className="muted small">@{m.username}</div></div>
-              <span className="badge">{m.role}</span>
-              {owner && m.user_id !== session?.user.id && (
-                <select aria-label={t('Rolle {0}', { 0: m.display_name })} value="" onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === 'entfernen') void run('remove_group_member', { p_group_id: g.id, p_user_id: m.user_id });
-                  else if (v) void run('set_group_member_role', { p_group_id: g.id, p_user_id: m.user_id, p_role: v });
-                }}>
-                  <option value="">…</option>
-                  <option value="admin">{t('Admin')}</option>
-                  <option value="mitglied">{t('Mitglied')}</option>
-                  <option value="besitzer">{t('Besitz übertragen')}</option>
-                  <option value="entfernen">{t('Entfernen')}</option>
-                </select>
-              )}
-              {!owner && admin && m.role === 'mitglied' && (
-                <button className="small ghost" onClick={() => run('remove_group_member', { p_group_id: g.id, p_user_id: m.user_id })}>{t('Entfernen')}</button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <Segmented value={tab} onChange={setTab} items={[
+        { id: 'chat', label: t('Chat') },
+        { id: 'spiele', label: t('Spiele · {0}', { 0: games.length }) },
+        { id: 'mitglieder', label: t('Mitglieder') },
+      ]} />
 
-      <h2>{t('Chat')}</h2>
-      <div className="card">
-        <MessageList filter={{ column: 'group_id', value: g.id }} channel={null} height="40dvh"
-          onSend={async (body) => { const { error } = await db().rpc('send_group_message', { p_group_id: g.id, p_body: body }); if (error) throw error; }} />
-      </div>
+      {tab === 'chat' && (
+        <div className="card">
+          <MessageList filter={{ column: 'group_id', value: g.id }} channel={null} height="50dvh"
+            onSend={async (body) => { const { error } = await db().rpc('send_group_message', { p_group_id: g.id, p_body: body }); if (error) throw error; }} />
+        </div>
+      )}
 
-      <div className="row" style={{ marginTop: 12 }}>
-        {!owner && <button className="ghost" onClick={() => run('leave_group', { p_group_id: g.id }, () => navigate('/gruppen'))}>{t('Gruppe verlassen')}</button>}
-        {owner && <button className="ghost" onClick={() => { if (confirm(t('Gruppe wirklich löschen?'))) void run('delete_group', { p_group_id: g.id }, () => navigate('/gruppen')); }}>{t('Gruppe löschen')}</button>}
-      </div>
+      {tab === 'spiele' && (
+        <>
+          <ListBox>
+            {current.map((x) => {
+              const lobby = ['entwurf', 'geplant', 'lobby'].includes(x.status);
+              return (
+                <ListRow key={x.id} icon="map" color="#ff7a45" title={x.name} sub={lobby ? t('Code {0}', { 0: x.code }) : undefined} to={lobby ? `/beitreten/${x.code}` : `/spiel/${x.id}`}>
+                  <StatusChip status={x.status} />
+                </ListRow>
+              );
+            })}
+            {current.length === 0 && <div className="lrow muted small">{t('Gerade kein offenes Spiel. Erstelle ein Spiel und ordne es dieser Gruppe zu.')}</div>}
+          </ListBox>
+          <Link to="/neu" className="button block" style={{ marginBottom: 12 }}><Icon name="plus" size={18} /> {t('Spiel erstellen')}</Link>
+          {past.length > 0 && (
+            <>
+              <SectionTitle>{t('Verlauf')}</SectionTitle>
+              <ListBox>
+                {past.map((x) => (
+                  <ListRow key={x.id} icon="flag" title={x.name} sub={x.start_at ? new Date(x.start_at).toLocaleDateString(locale()) : undefined} to={`/spiel/${x.id}`} value={t('Ergebnis')} />
+                ))}
+              </ListBox>
+            </>
+          )}
+        </>
+      )}
+
+      {tab === 'mitglieder' && (
+        <>
+          <ListBox>
+            {members.map((m) => (
+              <ListRow key={m.user_id} title={m.display_name} sub={`@${m.username}`}>
+                <span style={{ order: -1 }}><Avatar name={m.display_name} id={m.user_id} size={42} /></span>
+                <Chip tone={m.role === 'besitzer' ? 'r' : m.role === 'admin' ? 'b' : ''}>{roleLabel(m.role)}</Chip>
+                {owner && m.user_id !== session?.user.id && (
+                  <select aria-label={t('Rolle {0}', { 0: m.display_name })} value="" style={{ width: 52, minHeight: 36, padding: '0 6px' }} onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'entfernen') void run('remove_group_member', { p_group_id: g.id, p_user_id: m.user_id });
+                    else if (v) void run('set_group_member_role', { p_group_id: g.id, p_user_id: m.user_id, p_role: v });
+                  }}>
+                    <option value="">…</option>
+                    <option value="admin">{t('Admin')}</option>
+                    <option value="mitglied">{t('Mitglied')}</option>
+                    <option value="besitzer">{t('Besitz übertragen')}</option>
+                    <option value="entfernen">{t('Entfernen')}</option>
+                  </select>
+                )}
+                {!owner && admin && m.role === 'mitglied' && (
+                  <button className="small ghost" onClick={() => run('remove_group_member', { p_group_id: g.id, p_user_id: m.user_id })}>{t('Entfernen')}</button>
+                )}
+              </ListRow>
+            ))}
+          </ListBox>
+          {owner && (
+            <label className="check card" style={{ marginBottom: 12 }}>
+              <input type="checkbox" checked={g.members_can_create_games}
+                onChange={async (e) => { await db().from('groups').update({ members_can_create_games: e.target.checked }).eq('id', g.id); await load(); }} />
+              <span>{t('Alle Mitglieder dürfen Gruppenspiele erstellen')}</span>
+            </label>
+          )}
+          {!owner && <button className="ghost block" onClick={() => run('leave_group', { p_group_id: g.id }, () => navigate('/gruppen'))}>{t('Gruppe verlassen')}</button>}
+          {owner && <button className="ghost block danger-text" onClick={() => { if (confirm(t('Gruppe wirklich löschen?'))) void run('delete_group', { p_group_id: g.id }, () => navigate('/gruppen')); }}>{t('Gruppe löschen')}</button>}
+        </>
+      )}
     </div>
   );
 }

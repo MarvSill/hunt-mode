@@ -4,6 +4,7 @@ import { api } from '../lib/engine';
 import { db, errorText } from '../lib/supabase';
 import type { GameState } from '../lib/engine';
 import { t, locale } from '../i18n';
+import { personColor } from '../components/ui';
 
 interface Msg { id: number; channel: string; sender_id: string | null; sender_name: string | null; body: string; at: string }
 
@@ -86,7 +87,7 @@ function Bubbles({ msgs, me, labelOf, onPick }: { msgs: Msg[]; me: string | null
         return (
           <div key={m.id} className={`bubble${mine ? ' mine' : ''}${first ? ' first' : ''}`} onClick={onPick ? () => onPick(m.channel) : undefined}>
             {label && <div className="bubble-tag">{label}</div>}
-            {!mine && first && <div className="bubble-from">{m.sender_name ?? '?'}</div>}
+            {!mine && first && <div className="bubble-from" style={{ color: personColor(m.sender_id ?? m.sender_name ?? '?') }}>{m.sender_name ?? '?'}</div>}
             <span className="bubble-text">{m.body}</span>
             <span className="bubble-time">{timeOf(m.at)}</span>
           </div>

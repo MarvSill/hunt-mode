@@ -24,6 +24,17 @@ const PATHS: Record<string, string> = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   sos: 'M12 3 2 20h20L12 3M12 10v4M12 17v.01',
   play: 'M7 4v16l13-8L7 4',
+  x: 'M6 6l12 12M18 6 6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9',
+  phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',
+  heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10',
+  logout: 'M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3M10 16l-4-4 4-4M6 12h10',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4',
+  volume: 'M4 10v4h4l5 4V6L8 10H4M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  replay: 'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',
 };
 
 export type IconName = keyof typeof PATHS;
