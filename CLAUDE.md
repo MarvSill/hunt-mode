@@ -35,7 +35,7 @@ Live: https://marvsill.github.io/hunt-mode/ · Repo: github.com/MarvSill/hunt-mo
 - Fangen nur über „Fang melden“: beim Spieler erscheint sofort ein Fenster, er bestätigt (Ablehnen = kein Fang, ohne Antwort entscheidet der GPS-Abstand). Kein Fang-Code, kein QR-Code.
 - Kein Verschanzen (Regel ganz entfernt).
 - Begriffe: Hunter-Team, Blitzjagd, Ping, Fluchtpunkt, Nähe-Radar. Blitzjagden starten nur die Hunter; Zeitlimit 2 × Ping-Abstand (einstellbar), danach verfallen übrige Abfragen. Empfohlene Abfragen: bis 5 min Ping-Abstand 2, bis 15 min 3, darüber 4.
-- Notfall geht immer an alle Hunter (und den Host); Nummern 117 / 144 / 112.
+- Notfall geht immer an alle Hunter (und den Host); Notrufnummern je nach Land (aus der Zeitzone des Handys, `src/lib/emergency.ts`), unbekannt 112.
 - Spieler sehen die Pings der anderen Spieler wie die Hunter (ohne Blitzjagd-Pings); jeder kann sie ausblenden.
 - Chat: Spieler schreiben den Huntern (alle Hunter lesen mit), Hunter einem oder allen Spielern, Hunter-Team unter sich. Spieler nie mit anderen Spielern.
 - Nur ein Spielfeld (kann kleiner werden) plus Gefahrenzonen; keine weiteren Gebiete. Kein Budget.

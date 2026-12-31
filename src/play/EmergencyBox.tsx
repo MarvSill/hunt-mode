@@ -1,23 +1,24 @@
 import { useState } from 'react';
 import { api, clock, type GameState } from '../lib/engine';
 import { Confirm, nameOf } from './common';
-import { t, lazy } from '../i18n';
+import { t } from '../i18n';
+import { countryName, detectCountry, emergencyNumbers, kindLabel } from '../lib/emergency';
 
-/** Notrufnummern Schweiz: 117 Polizei, 144 Sanität, 112 europaweit (funktioniert auch in der Schweiz). */
-export const EMERGENCY_NUMBERS = lazy([
-  { n: '117', label: 'Polizei' },
-  { n: '144', label: 'Sanität' },
-  { n: '112', label: 'Notruf EU' },
-]);
-
+/** Notrufnummern des Landes, in dem das Handy gerade ist (siehe lib/emergency). */
 export function CallButtons() {
+  const country = detectCountry();
+  const list = emergencyNumbers(country);
+  const name = countryName(country);
   return (
-    <div className="call-row">
-      {EMERGENCY_NUMBERS.map((x, i) => (
-        <a key={x.n} className={`button ${i === 0 ? 'danger' : ''}`} href={`tel:${x.n}`}>
-          <strong>{x.n}</strong><span className="small">{x.label}</span>
-        </a>
-      ))}
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="call-row">
+        {list.map((x, i) => (
+          <a key={x.n + i} className={`button ${i === 0 ? 'danger' : ''}`} href={`tel:${x.n}`}>
+            <strong>{x.n}</strong><span className="small">{kindLabel(x.kind, country)}</span>
+          </a>
+        ))}
+      </div>
+      <span className="tiny muted">{name ? t('Notrufnummern für {0}. Mit dem Handy geht meist auch 112.', { 0: name }) : t('Land unbekannt: 112 geht mit dem Handy in den meisten Ländern.')}</span>
     </div>
   );
 }

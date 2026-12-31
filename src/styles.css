@@ -955,3 +955,19 @@ button.small, .button.small { min-height: 44px; padding: 8px 14px; font-size: 15
 .sim-ctl { gap: 8px; }
 .sim-speed button { padding: 0 8px; font-size: 13px; }
 .sim-head .play-time { white-space: nowrap; }
+
+/* Erstellen: Seite genau so hoch wie der Bildschirm, ohne Nachfedern */
+html:has(.wiz-page), body:has(.wiz-page) { overscroll-behavior: none; }
+.app.wiz-page { display: flex; flex-direction: column; min-height: 100dvh; }
+.app.wiz-page > form { flex: 1; display: flex; flex-direction: column; }
+.app.wiz-page .wiz { flex: 1; min-height: 0; }
+.own-dur { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.wiz-opt .own-dur { margin-top: 0; }
+.own-dur .iconbtn { width: 44px; height: 44px; min-height: 44px; border-radius: 14px; }
+.own-dur strong { min-width: 64px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.own-dur strong.cnt { min-width: 36px; font-size: 22px; }
+.time-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.wiz-opt.time-chip { justify-content: center; padding: 14px 4px; font-size: 16px; font-weight: 800; }
+.app.wiz-page .wiz-sum > div { padding: 10px 0; }
+.app.wiz-page .wiz-q { margin-bottom: 6px; }
+.app.wiz-page .wiz-s { margin-bottom: 16px; }

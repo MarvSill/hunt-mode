@@ -9,6 +9,7 @@ import { blockUser, reportMessage, useBlocked } from '../lib/blocks';
 import Icon from '../components/Icon';
 import { colorFor } from './common';
 import type { ReactNode } from 'react';
+import { emergencyText } from '../lib/emergency';
 
 interface Msg { id: number; channel: string; sender_id: string | null; sender_name: string | null; body: string; at: string }
 
@@ -172,7 +173,7 @@ function MessageMenu({ m, onClose }: { m: Msg; onClose: () => void }) {
             </div>
             <label className="field">{t('Bemerkung (freiwillig)')}<textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
             <label className="check"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} /> {t('{0} auch blockieren', { 0: who })}</label>
-            <div className="small muted">{t('Bei Gefahr: SOS drücken oder 117 / 144 / 112 anrufen.')}</div>
+            <div className="small muted">{t('Bei Gefahr: SOS drücken oder {0} anrufen.', { 0: emergencyText() })}</div>
             <button type="button" className="primary" disabled={busy} onClick={() => run(() => reportMessage(m.id, reason, note, alsoBlock, m.sender_id), t('Danke, die Nachricht wurde gemeldet.'))}>{t('Melden')}</button>
             <button type="button" className="ghost" onClick={() => setMode('menu')}>{t('Zurück')}</button>
           </>

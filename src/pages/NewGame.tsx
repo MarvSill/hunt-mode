@@ -13,19 +13,17 @@ import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config
 import { useAuth } from '../lib/auth';
 import { deleteTemplate, listTemplates, saveTemplate, type Template } from '../lib/games';
 import { formatMinutes } from '../shared/format';
-import { PRESETS, configFromPreset } from '../shared/presets';
+import { configFromPreset } from '../shared/presets';
 import { validateConfig } from '../shared/validation';
+import { fitTimes } from '../shared/timeRules';
 import { t, lazy } from '../i18n';
 import { Recommend } from '../components/ui';
 import { applyAll, recommendations } from '../shared/recommend';
 
-const PRESET_ART: Record<string, string> = {
-  schnell_90min: '⚡',
-  stadtabend_3h: '🌆',
-  wochenende_24h: '🏕️',
-};
 /** Kurze Spiele zuerst: die meisten Gruppen fangen klein an. */
 const ORDER = ['schnell_90min', 'stadtabend_3h', 'wochenende_24h'];
+/** Schnellwahl der Spielzeit; jede andere Zeit mit − / +. */
+const QUICK_TIMES = [60, 90, 120, 180, 240, 360, 1440];
 
 function presetConfig(id: string): GameConfig {
   const c = configFromPreset(id);
@@ -37,7 +35,8 @@ function presetConfig(id: string): GameConfig {
 const GUIDE: GuideStep[] = lazy([
   { title: 'Hallo! Ich helfe dir beim Erstellen', text: 'Ich gehe mit dir jeden Punkt durch. Du kannst mich jederzeit schliessen und über "?" oben rechts wieder öffnen.' },
   { target: 'name', title: 'Name', text: 'Gib dem Spiel einen Namen, z. B. den Ort. Den sehen alle, die mitspielen.' },
-  { target: 'presets', title: 'Spielart', text: 'Wähle eine Vorlage. Sie stellt alle Regeln passend ein. Für das erste Spiel ist "Stadtabend 3 h" ideal. Du musst danach nichts mehr ändern.' },
+  { target: 'people', title: 'Wie viele seid ihr?', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Du kannst es später noch ändern.' },
+  { target: 'time', title: 'Wie viel Zeit habt ihr?', text: 'Wähle eine Zeit oder stelle sie mit − und + ein. Alles andere stellt die App passend ein. Du musst danach nichts mehr ändern.' },
   { target: 'q-👥', title: 'Spieler und Hunter', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Ein Hunter auf drei bis vier Spieler ist ein guter Anfang.' },
   { target: 'q-⏱️', title: 'Zeit', text: 'Wie lange das Spiel dauert und wie viel Vorsprung die Spieler haben. Der Vorsprung gehört zur Spielzeit.' },
   { target: 'q-📍', title: 'Pings', text: 'Wie oft die Hunter sehen, wo jeder Spieler gerade ist (nur diesen Moment, nicht live). Kürzer = schwerer für die Spieler.' },
@@ -61,7 +60,7 @@ export default function NewGamePage() {
   const [params] = useSearchParams();
   const fromGame = params.get('von');
   const [name, setName] = useState('');
-  /** Erstellen in kurzen Schritten: 1 Name, 2 Zeit (Vorlage), 3 So spielt ihr, 4 Karte (eigene Seite). */
+  /** Erstellen in kurzen Schritten: 1 Name, 2 Personen, 3 Zeit, 4 So spielt ihr, 5 Karte (eigene Seite). */
   const [step, setStep] = useState(1);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [presetId, setPresetId] = useState('stadtabend_3h');
@@ -142,13 +141,36 @@ export default function NewGamePage() {
   );
   const changed = useMemo(() => diffConfig(baseline, result.config).length > 0, [baseline, result.config]);
 
-  function pickPreset(id: string) {
+
+  /**
+   * Zeit gewählt: Grundlage ist die Vorlage mit der ähnlichsten Dauer, dazu die Empfehlungen für diese Dauer
+   * (Vorsprung, Pings, Blitzjagden, Fluchtpunkt, Joker, Fortbewegung). Spieler und Hunter bleiben, wie eingegeben.
+   */
+  function setDuration(min: number) {
     touched.current = true;
     setOrigin(null);
-    const c = presetConfig(id);
-    setPresetId(id);
-    setBaseline(c);
-    setConfig(c);
+    const best = ORDER.reduce((b, id) => {
+      const d = (x: string) => Math.abs(Math.log(presetConfig(x).game.duration_minutes / min));
+      return d(id) < d(b) ? id : b;
+    }, ORDER[0]);
+    let next = structuredClone(presetConfig(best));
+    next.roles.players_max = config.roles.players_max;
+    next.roles.hunters_max = config.roles.hunters_max;
+    next.game.duration_minutes = min;
+    next.game.day_length_minutes = Math.min(1440, min);
+    for (const k of ['time', 'pings', 'blitz', 'exit', 'joker', 'transport'] as const) next = recommendations(next)[k].apply(next);
+    const fitted = fitTimes(next).config;
+    setPresetId(presetConfig(best).game.duration_minutes === min ? best : 'eigenes');
+    setBaseline(fitted);
+    setConfig(fitted);
+  }
+
+  function setPeople(players: number, hunters: number) {
+    touched.current = true;
+    const next = structuredClone(config);
+    next.roles.players_max = Math.max(1, Math.min(100, players));
+    next.roles.hunters_max = Math.max(1, Math.min(50, hunters));
+    setConfig(next);
   }
 
   function edit(next: GameConfig) {
@@ -197,7 +219,6 @@ export default function NewGamePage() {
   const recOk = Object.values(recs).filter((r) => r.matches).length;
   const recAll = Object.keys(recs).length;
   const errors = result.issues.filter((i) => i.level === 'error').length;
-  const presets = ORDER.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is (typeof PRESETS)[number] => !!p);
   const c = result.config;
   const go = (n: number) => { setStep(n); window.scrollTo(0, 0); };
   const back = () => (step > 1 ? go(step - 1) : navigate('/'));
@@ -214,16 +235,16 @@ export default function NewGamePage() {
   ];
 
   return (
-    <div className="app">
+    <div className="app wiz-page">
       <div className="topbar wiz-top">
         <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={back}><Icon name="back" /></button>
-        <h1>{t('Neues Spiel · {0} von {1}', { 0: step, 1: 4 })}</h1>
+        <h1>{t('Neues Spiel · {0} von {1}', { 0: step, 1: 5 })}</h1>
         <button type="button" className="iconbtn" aria-label={t('Helfer')} onClick={() => setGuide(true)}><Icon name="help" /></button>
       </div>
-      <div className="wiz-prog">{[1, 2, 3, 4].map((k) => <i key={k} className={k < step ? 'ok' : k === step ? 'on' : ''} />)}</div>
+      <div className="wiz-prog">{[1, 2, 3, 4, 5].map((k) => <i key={k} className={k < step ? 'ok' : k === step ? 'on' : ''} />)}</div>
       {guide && <Guide steps={GUIDE} onClose={closeGuide} />}
 
-      <form onSubmit={step === 3 ? submit : (e) => { e.preventDefault(); if (step === 1 && name.trim()) go(2); else if (step === 2) go(3); }}>
+      <form onSubmit={step === 4 ? submit : (e) => { e.preventDefault(); if (step === 1 && name.trim()) go(2); else if (step === 2 || step === 3) go(step + 1); }}>
         {step === 1 && (
           <div className="wiz">
             <h2 className="wiz-q">{t('Wie heisst euer Spiel?')}</h2>
@@ -237,20 +258,49 @@ export default function NewGamePage() {
 
         {step === 2 && (
           <div className="wiz">
+            <h2 className="wiz-q">{t('Wie viele seid ihr?')}</h2>
+            <p className="wiz-s">{t('Spieler verstecken sich, Hunter jagen sie. Kommen mehr oder weniger, kannst du es später noch ändern.')}</p>
+            <div className="wiz-opts" data-guide="people">
+              <Counter icon="🏃" label={t('Spieler')} sub={t('verstecken sich')} value={c.roles.players_max} min={1} max={100} onChange={(v) => setPeople(v, c.roles.hunters_max)} />
+              <Counter icon="🎯" label={t('Hunter')} sub={t('jagen als Team')} value={c.roles.hunters_max} min={1} max={50} onChange={(v) => setPeople(c.roles.players_max, v)} />
+            </div>
+            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Meist passt etwa 1 Hunter auf 2 Spieler. Zusammen {0} Personen.', { 0: c.roles.players_max + c.roles.hunters_max })}</p>
+            <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="wiz">
             <h2 className="wiz-q">{t('Wie viel Zeit habt ihr?')}</h2>
-            <p className="wiz-s">{t('Wir stellen alles Übrige passend ein: Pings, Blitzjagden, Joker, Spielfeld.')}</p>
-            <div className="wiz-opts" data-guide="presets">
-              {presets.map((p) => {
-                const pc = presetConfig(p.id);
-                const on = p.id === presetId;
-                return (
-                  <button type="button" key={p.id} className={`wiz-opt${on ? ' on' : ''}`} aria-pressed={on} onClick={() => pickPreset(p.id)}>
-                    <span className="wiz-ic" aria-hidden="true">{PRESET_ART[p.id] ?? '🎯'}</span>
-                    <span className="spacer"><span className="t">{t(p.name)}</span><span className="s">{formatMinutes(pc.game.duration_minutes)} · {t('{0} Personen', { 0: p.suggested.players + p.suggested.hunters })}</span></span>
-                    <span className={`wiz-rad${on ? ' on' : ''}`} />
+            <p className="wiz-s">{t('Wie lange gejagt wird, nach dem Vorsprung. Den Rest stellen wir passend ein: Pings, Blitzjagden, Joker.')}</p>
+            <div data-guide="time">
+              <div className="time-chips">
+                {QUICK_TIMES.map((m) => (
+                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => setDuration(m)}>
+                    {m === 1440 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+              <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) && !origin ? ' on' : ''}`}>
+                <span className="spacer"><span className="t">{t('Andere Zeit')}</span><span className="s">{t('Mit − und + selbst einstellen')}</span></span>
+                <span className="own-dur">
+                  <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => setDuration(stepDuration(c.game.duration_minutes, -1))}><Icon name="minus" size={20} /></button>
+                  <strong>{formatMinutes(c.game.duration_minutes)}</strong>
+                  <button type="button" className="iconbtn" aria-label={t('Länger')} disabled={c.game.duration_minutes >= 20160} onClick={() => setDuration(stepDuration(c.game.duration_minutes, 1))}><Icon name="plus" size={20} /></button>
+                </span>
+              </div>
+            </div>
+            {(templates.length > 0 || origin) && (
+              <>
+                <div className="section-title" style={{ marginTop: 18 }}>{t('Oder wie gespeichert')}</div>
+                <div className="wiz-opts">
+                  {origin && (
+                    <div className="wiz-opt on">
+                      <span className="wiz-ic" aria-hidden="true">🔁</span>
+                      <span className="spacer"><span className="t">{t('Wie „{0}“', { 0: origin })}</span><span className="s">{formatMinutes(c.game.duration_minutes)} · {t('{0} Personen', { 0: c.roles.players_max + c.roles.hunters_max })}</span></span>
+                      <span className="wiz-rad on" />
+                    </div>
+                  )}
               {templates.map((tp) => {
                 const tc = parseConfig(tp.config_json);
                 return (
@@ -266,14 +316,9 @@ export default function NewGamePage() {
                   </div>
                 );
               })}
-              {(presetId === 'eigenes' || origin) && (
-                <button type="button" className={`wiz-opt${presetId === 'eigenes' ? ' on' : ''}`} aria-pressed={presetId === 'eigenes'} onClick={() => setPresetId('eigenes')}>
-                  <span className="wiz-ic" aria-hidden="true">✏️</span>
-                  <span className="spacer"><span className="t">{origin ? t('Wie „{0}“', { 0: origin }) : t('Eigenes Spiel')}</span><span className="s">{formatMinutes(c.game.duration_minutes)} · {t('{0} Personen', { 0: c.roles.players_max + c.roles.hunters_max })}</span></span>
-                  <span className={`wiz-rad${presetId === 'eigenes' ? ' on' : ''}`} />
-                </button>
-              )}
-            </div>
+                </div>
+              </>
+            )}
             {fromGame && origin && (
               <div className="notice small" style={{ marginTop: 8 }}>
                 <label className="check">
@@ -290,7 +335,7 @@ export default function NewGamePage() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="wiz">
             <h2 className="wiz-q">{t('So spielt ihr')}</h2>
             <p className="wiz-s">{t('Alles ist schon eingestellt. Du musst nichts ändern.')}</p>
@@ -375,6 +420,34 @@ export default function NewGamePage() {
           </div>
         )}
       </form>
+    </div>
+  );
+}
+
+/** Nächste sinnvolle Spielzeit: bis 2 h in 15 min, bis 6 h in 30 min, bis 1 Tag in 1 h, danach in Tagen. */
+function stepDuration(min: number, dir: 1 | -1): number {
+  const steps: number[] = [];
+  for (let m = 15; m <= 120; m += 15) steps.push(m);
+  for (let m = 150; m <= 360; m += 30) steps.push(m);
+  for (let m = 420; m <= 1440; m += 60) steps.push(m);
+  for (let m = 2880; m <= 20160; m += 1440) steps.push(m);
+  if (dir > 0) return steps.find((x) => x > min) ?? 20160;
+  return [...steps].reverse().find((x) => x < min) ?? 15;
+}
+
+/** Zähler mit − / + (Spieler, Hunter). */
+function Counter({ icon, label, sub, value, min, max, onChange }: {
+  icon: string; label: string; sub: string; value: number; min: number; max: number; onChange: (v: number) => void;
+}) {
+  return (
+    <div className="wiz-opt">
+      <span className="wiz-ic" aria-hidden="true">{icon}</span>
+      <span className="spacer"><span className="t">{label}</span><span className="s">{sub}</span></span>
+      <span className="own-dur">
+        <button type="button" className="iconbtn" aria-label={t('{0} weniger', { 0: label })} disabled={value <= min} onClick={() => onChange(value - 1)}><Icon name="minus" size={20} /></button>
+        <strong className="cnt">{value}</strong>
+        <button type="button" className="iconbtn" aria-label={t('{0} mehr', { 0: label })} disabled={value >= max} onClick={() => onChange(value + 1)}><Icon name="plus" size={20} /></button>
+      </span>
     </div>
   );
 }

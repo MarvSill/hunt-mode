@@ -30,6 +30,7 @@ import HunterDraw from './HunterDraw';
 import Guide, { type GuideStep } from '../components/Guide';
 import { setMapSettings, useMapSettings } from '../lib/mapStyle';
 import { DeviceAlert, useOutsideVibration, useRadarAlarm } from './Alerts';
+import { emergencyText } from '../lib/emergency';
 
 /** Wie viele Pings je Spieler auf der Karte: 1 = nur der letzte, 0 = alle. Jeder wählt selbst (nur auf diesem Gerät). */
 function loadPingCount(): number {
@@ -437,7 +438,7 @@ export default function PlayPage() {
             <span className="muted">{t('Das ganze Spiel wird sofort unterbrochen. Alle werden alarmiert, sehen deinen Standort und kommen helfen. Die Hunter sehen auch deinen Notfallkontakt. Bei einem Versehen kannst du den Notfall danach wieder beenden; dann geht das Spiel weiter.')}</span>
             <button className="danger block big" onClick={() => {
               setSosAsk(false);
-              void act(() => api.emergency(g.id, pos?.lat, pos?.lng), t('Notfall gemeldet. Bei Gefahr: 117 (Polizei) oder 112 anrufen.'));
+              void act(() => api.emergency(g.id, pos?.lat, pos?.lng), t('Notfall gemeldet. Bei Gefahr: {0} anrufen.', { 0: emergencyText() }));
             }}>{t('Ja, Notfall melden')}</button>
             <div className="muted small">{t('Bei Gefahr direkt anrufen:')}</div>
             <CallButtons />

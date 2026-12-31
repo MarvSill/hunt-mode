@@ -75,7 +75,7 @@ export function phaseCount(c: GameConfig): number {
 export default function MapEditorPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  // Direkt nach "Spiel erstellen": Schritt 4 von 4, danach geht es in die Lobby.
+  // Direkt nach "Spiel erstellen": Schritt 5 von 5, danach geht es in die Lobby.
   const setup = useSearchParams()[0].get('neu') === '1';
   const [game, setGame] = useState<Game | null>(null);
   const [savedConfig, setSavedConfig] = useState<GameConfig | null>(null);
@@ -1009,12 +1009,12 @@ export default function MapEditorPage() {
     <div className="app wide map-editor">
       <div className="topbar">
         <Link to={`/spiel/${id}`} className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>
-        <h1 className={setup ? 'wiz-title' : undefined}>{setup ? t('Neues Spiel · {0} von {1}', { 0: 4, 1: 4 }) : t('Karte')}</h1>
+        <h1 className={setup ? 'wiz-title' : undefined}>{setup ? t('Neues Spiel · {0} von {1}', { 0: 5, 1: 5 }) : t('Karte')}</h1>
         {editable && !setup && <button className="primary small" onClick={save} disabled={busy || !dirty || !loaded}>{busy ? t('Speichere …') : dirty ? t('Speichern') : t('Gespeichert')}</button>}
       </div>
       {setup && editable && (
         <>
-          <div className="wiz-prog"><i className="ok" /><i className="ok" /><i className="ok" /><i className="on" /></div>
+          <div className="wiz-prog"><i className="ok" /><i className="ok" /><i className="ok" /><i className="ok" /><i className="on" /></div>
           <h2 className="wiz-q">{t('Wo spielt ihr?')}</h2>
           <p className="wiz-s">{t('Wir legen ein Spielfeld in der passenden Grösse um dich. Gefahren schlagen wir vor, du prüfst sie.')}</p>
         </>

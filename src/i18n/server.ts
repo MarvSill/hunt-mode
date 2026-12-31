@@ -4,6 +4,7 @@
  * Muster mit Platzhaltern (Namen, Zahlen, Uhrzeiten), die übernommen werden.
  */
 import { getLang } from './index';
+import { emergencyText } from '../lib/emergency';
 
 type Rule = [RegExp, string, string]; // Muster (de), Französisch, Englisch – $1, $2 … für Teile
 
@@ -176,13 +177,7 @@ const RULES: Rule[] = [
 
   // Notfall
   r('NOTFALL: {N} braucht Hilfe', 'URGENCE : $1 a besoin d’aide', 'EMERGENCY: $1 needs help'),
-  r('Das Spiel ist unterbrochen. Geht sofort zum Standort auf der Karte und helft. Bei Gefahr: 117 Polizei, 144 Sanität, 112 Notruf.',
-    'La partie est interrompue. Allez immédiatement à la position sur la carte et aidez. En cas de danger : 117 police, 144 ambulance, 112 urgences.',
-    'The game is paused. Go to the location on the map right away and help. In danger: 117 police, 144 ambulance, 112 emergency.'),
   r('Notfall gemeldet', 'Urgence signalée', 'Emergency reported'),
-  r('Alle sind alarmiert und sehen deinen Standort. Das Spiel ist unterbrochen. Bei Gefahr: Polizei 117, Sanität 144, Notruf 112.',
-    'Tout le monde est alerté et voit ta position. La partie est interrompue. En cas de danger : police 117, ambulance 144, urgences 112.',
-    'Everyone is alerted and can see your location. The game is paused. In danger: police 117, ambulance 144, emergency 112.'),
   r('Notfall abgebrochen', 'Urgence annulée', 'Emergency cancelled'),
   r('Notfall erledigt', 'Urgence réglée', 'Emergency resolved'),
   r('{N}: alles in Ordnung (Fehlalarm oder erledigt).', '$1 : tout va bien (fausse alerte ou réglé).', '$1: all fine (false alarm or resolved).'),
@@ -361,9 +356,24 @@ const RULES: Rule[] = [
 ];
 
 /** Übersetzt eine Meldung oder einen Fehler vom Server; Unbekanntes bleibt Deutsch. */
+const SOS_RULES: [RegExp, string, string, string][] = [
+  [/^Das Spiel ist unterbrochen\. Geht sofort zum Standort auf der Karte und helft\. Bei Gefahr: /,
+    'Das Spiel ist unterbrochen. Geht sofort zum Standort auf der Karte und helft. Bei Gefahr: {SOS}.',
+    'La partie est interrompue. Allez immédiatement à la position sur la carte et aidez. En cas de danger : {SOS}.',
+    'The game is paused. Go to the location on the map right away and help. In danger: {SOS}.'],
+  [/^Alle sind alarmiert und sehen deinen Standort\. Das Spiel ist unterbrochen\. Bei Gefahr: /,
+    'Alle sind alarmiert und sehen deinen Standort. Das Spiel ist unterbrochen. Bei Gefahr: {SOS}.',
+    'Tout le monde est alerté et voit ta position. La partie est interrompue. En cas de danger : {SOS}.',
+    'Everyone is alerted and can see your location. The game is paused. In danger: {SOS}.'],
+];
+
 export function translateServer(text: string | null | undefined): string {
   if (!text) return text ?? '';
   const lang = getLang();
+  // Notfall-Meldungen: die Nummern des Landes, in dem das Handy gerade ist (der Server kennt das Land nicht).
+  for (const [re, de, frText, enText] of SOS_RULES) {
+    if (re.test(text)) return (lang === 'fr' ? frText : lang === 'en' ? enText : de).replace('{SOS}', emergencyText());
+  }
   if (lang === 'de') return text;
   for (const [re, frText, enText] of RULES) {
     const m = text.match(re);

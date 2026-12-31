@@ -11,6 +11,7 @@ const PATHS: Record<string, string> = {
   more: 'M5 11v2M12 11v2M19 11v2',
   chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5.1A8 8 0 1 1 21 12',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   chevron: 'm9 6 6 6-6 6',
   back: 'm15 6-6 6 6 6',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',

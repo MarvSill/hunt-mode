@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { t } from '../i18n';
+import { emergencyText } from '../lib/emergency';
 
 /** Nutzungsbedingungen: öffentlich erreichbar (auch für die App-Stores). */
 export default function TermsPage() {
@@ -18,7 +19,7 @@ export default function TermsPage() {
       t('Die Teilnahme ist freiwillig und auf eigene Gefahr. Jede Person ist selbst für sich verantwortlich.'),
       t('Gesetze, Verkehrsregeln, Hausordnungen und Privatgrund gelten immer und gehen dem Spiel vor. Kein Rennen über Strassen, keine Gleise, keine gefährlichen Orte.'),
       t('Karte, Spielfeld und Gefahrenzonen können unvollständig, veraltet oder falsch sein. Die automatisch vorgeschlagenen Gefahrenstellen stammen aus OpenStreetMap und sind nie vollständig. Kein Ort gilt als sicher, nur weil er im Spielfeld liegt. Schau selbst, wo du hingehst.'),
-      t('Im Notfall: SOS in der App drücken und sofort 117 (Polizei), 144 (Sanität) oder 112 anrufen. Die App ersetzt keinen Notruf.'),
+      t('Im Notfall: SOS in der App drücken und sofort die Notrufnummer des Landes anrufen, hier {0}. Die App ersetzt keinen Notruf.', { 0: emergencyText() }),
     ]],
     [t('Verhalten'), [
       t('Kein Belästigen, Beleidigen, Drohen, keine Gewalt und kein Körperkontakt ausser beim Fangen. Nimm Rücksicht auf Unbeteiligte.'),
