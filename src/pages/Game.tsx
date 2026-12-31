@@ -142,7 +142,7 @@ export default function GamePage() {
     });
   }
 
-  async function startGame(test: boolean) {
+  async function startGame() {
     if (!game) return;
     setStarting(true);
     setError(null);
@@ -152,7 +152,7 @@ export default function GamePage() {
         const changes = diffConfig(config, checks.fixed);
         if (changes.length) await updateConfig(game.id, checks.fixed, changes);
       }
-      await api.start(game.id, test);
+      await api.start(game.id, false);
       navigate(`/spiel/${game.id}/live`);
     } catch (err) {
       setError(errorText(err));
@@ -344,11 +344,8 @@ export default function GamePage() {
         <>
           <IssueList issues={checks.issues} compact />
           <div className="sticky-cta">
-            <button className="primary block big" data-guide="start" disabled={!checks.canStart || starting} onClick={() => startGame(false)}>
+            <button className="primary block big" data-guide="start" disabled={!checks.canStart || starting} onClick={() => startGame()}>
               {starting ? t('Starte …') : t('Spiel starten')}
-            </button>
-            <button className="ghost block small" style={{ marginTop: 6 }} disabled={starting} onClick={() => startGame(true)}>
-              {t('Probelauf mit Vorspulen (zum Ausprobieren)')}
             </button>
           </div>
         </>

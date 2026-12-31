@@ -129,7 +129,6 @@ export const api = {
   map: (g: string) => rpc<MapFeature[]>('game_map', { p_game_id: g }),
   saveMap: (g: string, features: MapFeature[]) => rpc<number>('save_map', { p_game_id: g, p_features: features }),
   start: (g: string, test: boolean) => rpc('start_game', { p_game_id: g, p_test: test }),
-  advance: (g: string, minutes: number) => rpc<string>('advance_time', { p_game_id: g, p_minutes: minutes }),
   tick: (g: string) => rpc('game_tick', { p_game_id: g }),
   report: (g: string, samples: unknown[]) => rpc<{ ok?: boolean; stop?: boolean; request_now?: boolean; interval_s?: number }>('report_location', { p_game_id: g, p_samples: samples }),
   deviceCheck: (g: string, checks: Record<string, unknown>) => rpc('set_device_check', { p_game_id: g, p_checks: checks }),

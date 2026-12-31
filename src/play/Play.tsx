@@ -697,7 +697,7 @@ export default function PlayPage() {
               <div className="card host-panel">
                 <div className="row" style={{ flexWrap: 'nowrap' }}>
                   <div className="spacer" style={{ minWidth: 0 }}>
-                    <div className="tag2 yellow">{t('Spiel steuern')}{g.is_test ? ` · ${t('Probelauf')}` : ''}</div>
+                    <div className="tag2 yellow">{t('Spiel steuern')}</div>
                     <div style={{ fontWeight: 800, fontSize: 20 }}>{headline}</div>
                     <div className="small muted">{t('Du hast das Spiel erstellt. Es läuft am Stück bis')} {clock(g.ends_at, g.timezone)} ({countdown(g.ends_at, now)}).</div>
                   </div>
@@ -713,14 +713,6 @@ export default function PlayPage() {
                   <div className="stack" style={{ marginTop: 12 }}>
                     <button className="primary block big" onClick={() => act(() => api.resume(g.id), t('Das Spiel läuft wieder.'))}><Icon name="play" size={18} /> {t('Spiel fortsetzen')}</button>
                     <Link to={`/spiel/${g.id}/regeln`} className="button block"><Icon name="sliders" size={18} /> {t('Regeln ändern')}</Link>
-                  </div>
-                )}
-                {g.is_test && live && (
-                  <div style={{ marginTop: 12 }}>
-                    <div className="muted small">{t('Probelauf: Spielzeit vorspulen (Timer laufen sofort ab).')}</div>
-                    <div className="ff-row">
-                      {[1, 5, 15, 60].map((m) => <button key={m} className="small" onClick={() => act(() => api.advance(g.id, m))}><Icon name="ff" size={13} /> +{m} {t('min')}</button>)}
-                    </div>
                   </div>
                 )}
                 <div style={{ marginTop: 10 }}>
