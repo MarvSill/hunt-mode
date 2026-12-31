@@ -15,6 +15,7 @@ import RunningGamePrompt from './components/RunningGamePrompt';
 import { langChosen } from './i18n';
 import PrivacyPage from './pages/Privacy';
 import TermsPage from './pages/Terms';
+import SimulationPage from './pages/Simulation';
 
 import LoginPage from './pages/Login';
 import NewGamePage from './pages/NewGame';
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/beitreten/:code" element={<LoginPage />} />
         <Route path="/datenschutz" element={<PrivacyPage />} />
         <Route path="/nutzungsbedingungen" element={<TermsPage />} />
+        <Route path="/probespiel" element={<SimulationPage />} />
         <Route path="/hilfe" element={<IntroPage />} />
         <Route path="*" element={<LoginPage />} />
       </Routes>
@@ -81,6 +83,7 @@ export default function App() {
         <Route path="/profil" element={<ProfilePage />} />
         <Route path="/profil/:teil" element={<ProfilePage />} />
         <Route path="/hilfe" element={<IntroPage />} />
+        <Route path="/probespiel" element={<SimulationPage />} />
         <Route path="/datenschutz" element={<PrivacyPage />} />
         <Route path="/nutzungsbedingungen" element={<TermsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

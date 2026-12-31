@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { t, lazy } from '../i18n';
@@ -105,6 +106,7 @@ export default function IntroPage({ onDone }: { onDone?: () => void }) {
       <div className="dots" aria-label={t('Seite {0} von {1}', { 0: i + 1, 1: SLIDES.length })}>
         {SLIDES.map((_, k) => <span key={k} className={k === i ? 'on' : ''} />)}
       </div>
+      {last && <Link to="/probespiel" className="button block" style={{ marginBottom: 10 }} onClick={() => onDone?.()}>▶ {t('Probespiel ansehen (3 min)')}</Link>}
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         {i > 0 && <button style={{ flex: 1 }} onClick={() => setI(i - 1)}>{t('Zurück')}</button>}
         <button className="primary" style={{ flex: 2 }} onClick={() => (last ? finish() : setI(i + 1))}>

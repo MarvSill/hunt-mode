@@ -127,6 +127,11 @@ export default function HomePage() {
           <span><strong>{t('Beitreten')}</strong><span className="small muted">{t('Mit Code vom Host')}</span></span>
         </button>
       </div>
+      <Link to="/probespiel" className="sim-entry">
+        <span className="ri" style={{ background: 'rgba(52,211,153,.14)', color: 'var(--green)' }}><Icon name="play" size={20} /></span>
+        <span className="spacer"><strong>{t('Probespiel ansehen')}</strong><span className="small muted">{t('Der Computer spielt, du schaust zu')}</span></span>
+        <Icon name="chevron" size={18} />
+      </Link>
 
       <Sheet open={joinOpen} onClose={() => setJoinOpen(false)} title={t('Spiel beitreten')}>
         <form className="stack" onSubmit={join}>
