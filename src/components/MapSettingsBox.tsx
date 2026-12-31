@@ -23,7 +23,7 @@ export default function MapSettingsBox() {
         <input type="checkbox" checked={s.north} onChange={(e) => setMapSettings({ north: e.target.checked })} />
         <span>{t('Karte immer nach Norden ausrichten (nicht drehen)')}</span>
       </label>
-      <div className="muted small">{t('Auf jeder Karte kannst du oben links die Kartenart wechseln, mit dem Knopf 3D die 3D-Ansicht einschalten und mit dem Knopf N die Karte nach Norden ausrichten. Beim Zeichnen der Karte bleibt sie flach, damit man genau zeichnen kann.')}</div>
+      <div className="muted small">{t('Kartenart oben links, 3D mit „3D“, Norden mit „N“.')}</div>
     </div>
   );
 }

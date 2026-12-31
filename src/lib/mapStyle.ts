@@ -85,13 +85,6 @@ export function resolveStyle(id: MapStyleId) {
   return MAP_STYLES.find((s) => s.id === real) ?? MAP_STYLES[0];
 }
 
-/** Nächster Stil für den Wechsel-Knopf auf der Karte. */
-export function nextStyle(id: MapStyleId): MapStyleId {
-  const order: MapStyleId[] = ['klassisch', 'stadt3d', 'klar', 'nacht'];
-  const real = resolveStyle(id).id;
-  return order[(order.indexOf(real) + 1) % order.length];
-}
-
 /** Alle Wahlmöglichkeiten für die Auswahl auf der Karte und im Profil. */
 export const MAP_STYLE_OPTIONS: { id: MapStyleId; label: string; hint: string }[] = [
   ...MAP_STYLES.map((s) => ({ id: s.id, label: s.label, hint: s.hint })),

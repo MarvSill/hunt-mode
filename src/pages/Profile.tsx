@@ -219,7 +219,7 @@ function BlockedList() {
   useEffect(() => { loadBlocks().then(setList).catch((e) => setErr(errorText(e))); }, []);
   return (
     <div className="stack">
-      <p className="muted small" style={{ margin: 0 }}>{t('Von blockierten Personen siehst du keine Nachrichten, und sie können dir keine Freundschaftsanfrage schicken. Blockieren geht im Chat: lange auf eine Nachricht drücken.')}</p>
+      <p className="muted small" style={{ margin: 0 }}>{t('Blockieren: im Chat lange auf eine Nachricht drücken.')}</p>
       {err && <div className="notice error">{err}</div>}
       {list === null && !err && <Loader inline />}
       {list?.length === 0 && <div className="card muted small">{t('Du hast niemanden blockiert.')}</div>}

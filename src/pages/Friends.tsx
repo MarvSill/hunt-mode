@@ -58,9 +58,9 @@ export default function FriendsPage() {
         <>
           <EmptyState icon="friends" title={t('Noch keine Freunde')} text={t('Mit Freunden lädst du Leute mit einem Tipp in dein Spiel ein, ganz ohne Code.')} />
           <ListBox>
-            <ListRow icon="search" color="#ff4d57" title={t('Benutzernamen suchen')} sub={t('z. B. @anna, dann „Anfrage senden“')} onClick={() => setAddOpen(true)} />
-            <ListRow icon="share" color="#ff4d57" title={t('Oder deinen teilen')} sub={t('Dein Name: @{0}', { 0: profile?.username ?? '' })} onClick={() => void shareName(profile?.username)} />
-            <ListRow icon="check" color="#ff4d57" title={t('Annehmen, fertig')} sub={t('Ab dann einfach einladen')} />
+            <ListRow icon="search" color="#ff8c42" title={t('Benutzernamen suchen')} sub={t('z. B. @anna, dann „Anfrage senden“')} onClick={() => setAddOpen(true)} />
+            <ListRow icon="share" color="#ff8c42" title={t('Oder deinen teilen')} sub={t('Dein Name: @{0}', { 0: profile?.username ?? '' })} onClick={() => void shareName(profile?.username)} />
+            <ListRow icon="check" color="#ff8c42" title={t('Annehmen, fertig')} sub={t('Ab dann einfach einladen')} />
           </ListBox>
         </>
       )}

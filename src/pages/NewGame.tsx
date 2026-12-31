@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import ConfigEditor from '../components/ConfigEditor';
-import Guide, { type GuideStep } from '../components/Guide';
 import ExtraRules from '../components/ExtraRules';
 import Icon from '../components/Icon';
 import IssueList from '../components/IssueList';
@@ -16,7 +15,7 @@ import { formatMinutes } from '../shared/format';
 import { configFromPreset } from '../shared/presets';
 import { validateConfig } from '../shared/validation';
 import { fitTimes } from '../shared/timeRules';
-import { t, lazy } from '../i18n';
+import { t } from '../i18n';
 import { Recommend } from '../components/ui';
 import { applyAll, recBlitzCount, recDuration, recommendations, recSplit } from '../shared/recommend';
 
@@ -31,18 +30,6 @@ function presetConfig(id: string): GameConfig {
   return c;
 }
 
-/** Helfer beim Erstellen: geht jeden Punkt einzeln durch. Öffnet sich beim allerersten Spiel von selbst, sonst über "?". */
-const GUIDE: GuideStep[] = lazy([
-  { title: 'Hallo! Ich helfe dir beim Erstellen', text: 'Ich gehe mit dir jeden Punkt durch. Du kannst mich jederzeit schliessen und über "?" oben rechts wieder öffnen.' },
-  { target: 'name', title: 'Name', text: 'Gib dem Spiel einen Namen, z. B. den Ort. Den sehen alle, die mitspielen.' },
-  { target: 'people', title: 'Wie viele seid ihr?', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Du kannst es später noch ändern.' },
-  { target: 'time', title: 'Wie viel Zeit habt ihr?', text: 'Wähle eine Zeit oder stelle sie mit − und + ein. Alles andere stellt die App passend ein. Du musst danach nichts mehr ändern.' },
-  { target: 'summary', title: 'So spielt ihr', text: 'Hier steht in einfachen Sätzen, wie euer Spiel läuft. Alles ist passend eingestellt. Wer will, ändert es unter „Regeln anpassen“.' },
-  { target: 'issues', title: 'Prüfung', text: 'Passt etwas nicht zusammen, steht es hier. Rot muss behoben werden, Gelb ist nur ein Hinweis.' },
-  { target: 'create', title: 'Weiter zur Karte', text: 'Tippe hier. Danach zeichnest du das Spielfeld und setzt den Startpunkt. Erst dann bekommst du den Code für deine Freunde.' },
-]);
-
-/** Datum und Uhrzeit getrennt (das kombinierte Feld ist auf dem Handy zu breit). */
 /** ISO-Zeit als Wert für date/time-Felder (Ortszeit). */
 function toLocal(iso: string | null): string {
   if (!iso) return '';
@@ -51,6 +38,7 @@ function toLocal(iso: string | null): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/** Datum und Uhrzeit getrennt (das kombinierte Feld ist auf dem Handy zu breit). */
 function splitLocal(v: string): [string, string] {
   const [d, tm] = v.split('T');
   return [d ?? '', (tm ?? '').slice(0, 5)];
@@ -79,9 +67,6 @@ export default function NewGamePage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [groupId, setGroupId] = useState('');
-  // Beim allerersten Erstellen öffnet sich der Helfer von selbst.
-  const [guide, setGuide] = useState(() => { try { return !localStorage.getItem('hm-guide-new'); } catch { return false; } });
-  const closeGuide = () => { setGuide(false); try { localStorage.setItem('hm-guide-new', '1'); } catch { /* egal */ } };
   const [templates, setTemplates] = useState<Template[]>([]);
   const [origin, setOrigin] = useState<string | null>(null);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -275,17 +260,16 @@ export default function NewGamePage() {
       <div className="topbar wiz-top">
         <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={back}><Icon name="back" /></button>
         <h1>{t('Neues Spiel · {0} von {1}', { 0: step, 1: 5 })}</h1>
-        <button type="button" className="iconbtn" aria-label={t('Helfer')} onClick={() => setGuide(true)}><Icon name="help" /></button>
+        <span className="iconbtn" aria-hidden="true" style={{ visibility: 'hidden' }} />
       </div>
       <div className="wiz-prog">{[1, 2, 3, 4, 5].map((k) => <i key={k} className={k < step ? 'ok' : k === step ? 'on' : ''} />)}</div>
-      {guide && <Guide steps={GUIDE} onClose={closeGuide} />}
 
       <form onSubmit={step === 4 ? submit : (e) => { e.preventDefault(); if (step === 1 && name.trim()) go(2); else if (step === 2 || step === 3) go(step + 1); }}>
         {step === 1 && (
           <div className="wiz">
             <h2 className="wiz-q">{t('Wie heisst euer Spiel?')}</h2>
-            <p className="wiz-s">{t('Am besten der Ort, z. B. „Zürich Altstadt“. So wissen alle, wo gespielt wird.')}</p>
-            <label className="field" data-guide="name">
+            <p className="wiz-s">{t('Am besten der Ort, z. B. „Zürich Altstadt“.')}</p>
+            <label className="field">
               <input className="wiz-input" required autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. Zürich Altstadt')} aria-label={t('Name des Spiels')} />
             </label>
             <div className="wiz-foot"><button className="primary block big" disabled={!name.trim()}>{t('Weiter')} <Icon name="chevron" /></button></div>
@@ -296,13 +280,13 @@ export default function NewGamePage() {
           <div className="wiz">
             <h2 className="wiz-q">{t('Wie viele seid ihr?')}</h2>
             <p className="wiz-s">{t('Spieler verstecken sich, Hunter jagen sie.')}</p>
-            <div className="wiz-opts" data-guide="people">
+            <div className="wiz-opts">
               <Counter icon="👥" label={t('Zusammen')} sub={t('alle, die mitspielen')} value={c.roles.players_max + c.roles.hunters_max} min={2} max={150}
                 onChange={(v) => { const r = recSplit(v); setPeople(r.players, r.hunters); }} />
               <Counter icon="🏃" label={t('Spieler')} sub={t('verstecken sich')} value={c.roles.players_max} min={1} max={100} onChange={(v) => setPeople(v, c.roles.hunters_max)} />
               <Counter icon="🎯" label={t('Hunter')} sub={t('jagen als Team')} value={c.roles.hunters_max} min={1} max={50} onChange={(v) => setPeople(c.roles.players_max, v)} />
             </div>
-            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Bei „Zusammen“ teilt die App passend auf: bei wenigen Leuten mehr Hunter, ab 6 etwa halb-halb. Spieler und Hunter kannst du danach noch einzeln ändern.')}</p>
+            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Bei „Zusammen“ teilt die App passend auf.')}</p>
             <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
           </div>
         )}
@@ -310,8 +294,8 @@ export default function NewGamePage() {
         {step === 3 && (
           <div className="wiz">
             <h2 className="wiz-q">{t('Wie viel Zeit habt ihr?')}</h2>
-            <p className="wiz-s">{t('Wie lange gejagt wird, nach dem Vorsprung. Den Rest stellen wir passend ein: Pings, Blitzjagden, Joker.')}</p>
-            <div data-guide="time">
+            <p className="wiz-s">{t('Jagdzeit ohne Vorsprung. Den Rest stellt die App ein.')}</p>
+            <div>
               <div className="time-chips">
                 {QUICK_TIMES.map((m) => (
                   <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => { timeTouched.current = true; setDuration(m); }}>
@@ -328,7 +312,7 @@ export default function NewGamePage() {
                 </span>
               </div>
             </div>
-            <p className="muted small" style={{ margin: '10px 4px 0' }}>{t('Für {0} Spieler passen etwa {1} (30 min pro Spieler). Mehr Hunter machen das Spielfeld grösser, nicht das Spiel länger.', { 0: c.roles.players_max, 1: formatMinutes(recDuration(c.roles.players_max)) })}</p>
+            <p className="muted small" style={{ margin: '10px 4px 0' }}>{t('Empfohlen für {0} Spieler: {1}.', { 0: c.roles.players_max, 1: formatMinutes(recDuration(c.roles.players_max)) })}</p>
             {(templates.length > 0 || origin) && (
               <>
                 <div className="section-title" style={{ marginTop: 18 }}>{t('Oder wie gespeichert')}</div>
@@ -362,11 +346,11 @@ export default function NewGamePage() {
               <div className="notice small" style={{ marginTop: 8 }}>
                 <label className="check">
                   <input type="checkbox" checked={copyMap} onChange={(e) => setCopyMap(e.target.checked)} />
-                  <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Gefahrenzonen, Startpunkt und Fluchtpunkte wie im Spiel „{0}“. Du kannst sie danach noch ändern.', { 0: origin })}</span></span>
+                  <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Zonen, Start- und Fluchtpunkte aus „{0}“.', { 0: origin })}</span></span>
                 </label>
                 <label className="check" style={{ marginTop: 8 }}>
                   <input type="checkbox" checked={samePeople} onChange={(e) => setSamePeople(e.target.checked)} />
-                  <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder im Spiel, mit ihrer Rolle. Niemand muss neu beitreten.', { 0: origin })}</span></span>
+                  <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder dabei, mit ihrer Rolle.', { 0: origin })}</span></span>
                 </label>
               </div>
             )}
@@ -378,12 +362,12 @@ export default function NewGamePage() {
           <div className="wiz">
             <h2 className="wiz-q">{t('So spielt ihr')}</h2>
             <p className="wiz-s">{t('Alles ist schon eingestellt. Du musst nichts ändern.')}</p>
-            <div className="wiz-sum" data-guide="summary">
+            <div className="wiz-sum">
               {lines.map(([ic, col, txt], k) => (
                 <div key={k}><span className="k" style={{ background: `${col}22`, color: col }}><Icon name={ic as never} size={18} /></span><span>{txt}</span></div>
               ))}
             </div>
-            <div style={{ marginTop: 12 }} data-guide="issues"><IssueList issues={result.issues} compact /></div>
+            <div style={{ marginTop: 12 }}><IssueList issues={result.issues} compact /></div>
 
             <details className="acc wiz-adjust" open={adjustOpen} onToggle={(e) => setAdjustOpen((e.target as HTMLDetailsElement).open)}>
               <summary>
@@ -391,8 +375,8 @@ export default function NewGamePage() {
                 <span className="spacer"><span className="t">{t('Regeln anpassen (freiwillig)')}</span><span className="s" style={{ display: 'block' }}>{t('{0} von {1} Einstellungen wie empfohlen', { 0: recOk, 1: recAll })}</span></span>
                 <Icon name="chevron" className="chev" />
               </summary>
-              <div className="body" data-guide="adjust">
-                <Recommend text={t('{0} von {1} Einstellungen sind wie empfohlen. Die Empfehlungen passen zur Spieldauer und zur Zahl der Spieler.', { 0: recOk, 1: recAll })} done={recOk === recAll} onApply={() => edit(applyAll(c))} label={t('Alle übernehmen')} />
+              <div className="body">
+                <Recommend text={t('{0} von {1} Einstellungen wie empfohlen.', { 0: recOk, 1: recAll })} done={recOk === recAll} onApply={() => edit(applyAll(c))} label={t('Alle übernehmen')} />
           <QuickSettings config={c} onChange={edit} />
           <button type="button" className="block" style={{ margin: '4px 0 10px' }} onClick={() => void storeTemplate()}>⭐ {t('Diese Einstellungen als Variante speichern')}</button>
           {saveMsg && <div className="notice small" style={{ marginBottom: 10 }} onClick={() => setSaveMsg(null)}>{saveMsg}</div>}
@@ -403,7 +387,7 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
-              <Recommend text={t('Keine nötig, die App regelt alles. Nur ergänzen, was euch zusätzlich wichtig ist.')} done={config.extras.rules.length === 0} />
+              <Recommend text={t('Nicht nötig, die App regelt alles.')} done={config.extras.rules.length === 0} />
               <ExtraRules bare rules={config.extras.rules} onChange={(rules) => edit({ ...config, extras: { ...config.extras, rules } })} />
             </div>
           </details>
@@ -414,7 +398,7 @@ export default function NewGamePage() {
               <Icon name="chevron" className="chev" />
             </summary>
             <div className="body">
-              <Recommend text={groups.length > 0 ? t('Einen Termin setzen und die Gruppe wählen: dann sehen alle in der Gruppe, wann es losgeht.') : t('Einen Termin setzen: dann sehen alle in der Lobby, wann es losgeht.')} done={!!startAt && (groups.length === 0 || !!groupId)} />
+              <Recommend text={groups.length > 0 ? t('Mit Termin und Gruppe sehen alle in der Gruppe, wann es losgeht.') : t('Einen Termin setzen: dann sehen alle in der Lobby, wann es losgeht.')} done={!!startAt && (groups.length === 0 || !!groupId)} />
               <div className="field">
                 <span>{t('Geplanter Start (nur zur Info, gestartet wird in der Lobby)')}</span>
                 <div className="date-row">
@@ -452,7 +436,7 @@ export default function NewGamePage() {
 
             <div className="sticky-cta">
               {error && <div className="notice error" style={{ marginBottom: 8 }}>{error}</div>}
-              <button className="primary block big" data-guide="create" disabled={busy || !name.trim() || errors > 0}>
+              <button className="primary block big" disabled={busy || !name.trim() || errors > 0}>
                 {busy ? t('Erstelle …') : errors > 0 ? t('Erst die rot markierten Punkte beheben') : <>{t('Weiter: Karte')} <Icon name="chevron" /></>}
               </button>
             </div>

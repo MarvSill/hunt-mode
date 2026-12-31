@@ -218,7 +218,7 @@ export default function GamePage() {
         <div className="hero stack" style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 34 }} aria-hidden="true">🗺️</div>
           <strong>{t('Zuerst die Karte')}</strong>
-          <div className="muted small">{t('Lege das Spielfeld fest, bevor du Freunde einlädst. Danach erscheint hier der Code zum Beitreten.')}</div>
+          <div className="muted small">{t('Zuerst das Spielfeld festlegen, dann erscheint hier der Code.')}</div>
           <Link to={`/spiel/${game.id}/karte?neu=1`} className="button primary block">{t('Karte zeichnen')}</Link>
         </div>
       )}
@@ -244,7 +244,7 @@ export default function GamePage() {
             </div>
           ))}
           {me?.role === 'offen' && (
-            <div className="notice" style={{ marginTop: 8 }}>{t('Wähle unten bei deinem Namen auch deine eigene Rolle: Spieler, Hunter oder Zuschauer.')}</div>
+            <div className="notice" style={{ marginTop: 8 }}>{t('Wähle unten bei deinem Namen auch deine Rolle.')}</div>
           )}
         </div>
       )}

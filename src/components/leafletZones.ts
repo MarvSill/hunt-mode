@@ -22,34 +22,6 @@ export function zoneStyle(f: MapFeature, day?: number): L.PathOptions {
   };
 }
 
-export function addZones(layer: L.LayerGroup, zones: MapFeature[], day?: number) {
-  for (const f of zones) {
-    const k = f.properties.kind;
-    // Den Wartebereich der Hunter (am Startpunkt) und entfernte Zonenarten nicht zeichnen.
-    if (!ZONE_INFO[k]) continue;
-    const info = ZONE_INFO[k] ?? ZONE_INFO.spielfeld;
-    const name = f.properties.name || info.label;
-    let l: L.Layer;
-    if (f.geometry.type === 'Point') {
-      const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
-      // Punkt mit Symbol; der Radius nur gestrichelt darum.
-      l = L.marker([lat, lng], { icon: pointIcon(k) });
-      if (k !== 'treffpunkt') {
-        layer.addLayer(L.circle([lat, lng], { radius: f.properties.radius_m || 30, color: info.color, weight: 2, dashArray: '6 6', fill: false, interactive: false }));
-      }
-    } else {
-      l = L.geoJSON(f as GeoJSON.Feature, { style: () => zoneStyle(f, day) });
-    }
-    const dayText = f.properties.day_index ? t(' (Phase {0})', { 0: f.properties.day_index }) : '';
-    if (k === 'sperrzone') layer.addLayer(zoneBadge(f));
-    // Fluchtpunkt immer beschriftet, alles andere beim Antippen.
-    const permanent = k === 'exit';
-    const prefix = k === 'exit' ? t('FLUCHTPUNKT: ') : k === 'sperrzone' ? t('GEFAHR ({0}): ', { 0: restrictedInfo(f.properties.restricted_type).label }) : '';
-    (l as L.Path).bindTooltip(esc(`${prefix}${name}${dayText}`), permanent ? { permanent: true, direction: 'top' } : { sticky: true });
-    layer.addLayer(l);
-  }
-}
-
 const POINT_ICON: Record<string, string> = { treffpunkt: '📍', exit: '🏁' };
 
 /** Punkt-Symbol für Startpunkt und Fluchtpunkt (gut antipp- und verschiebbar). */

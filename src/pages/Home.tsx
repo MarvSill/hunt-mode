@@ -135,7 +135,7 @@ export default function HomePage() {
 
       <Sheet open={joinOpen} onClose={() => setJoinOpen(false)} title={t('Spiel beitreten')}>
         <form className="stack" onSubmit={join}>
-          <div className="muted small">{t('Gib den 6-stelligen Code ein, den dir der Host geschickt hat. Oder öffne einfach seinen Einladungslink.')}</div>
+          <div className="muted small">{t('6-stelliger Code vom Host, oder seinen Einladungslink öffnen.')}</div>
           <CodeBoxes value={code} onChange={setCode} autoFocus label={t('6-stelliger Code')} />
           {joinError && <div className="notice error small">{joinError}</div>}
           <button className="primary block" disabled={joining || code.length !== 6}>{t('Beitreten')}</button>
@@ -217,7 +217,7 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
     return (
       <div className="lrow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
         <strong>{t('„{0}“ löschen?', { 0: g.name })}</strong>
-        <span className="small muted">{host ? t('Das Spiel wird für alle gelöscht, mit Karte, Pings und Wiederholung. Das lässt sich nicht rückgängig machen.') : t('Das Spiel verschwindet aus deiner Liste.')}</span>
+        <span className="small muted">{host ? t('Für alle gelöscht, mit Karte und Wiederholung. Nicht rückgängig zu machen.') : t('Das Spiel verschwindet aus deiner Liste.')}</span>
         <div className="row">
           <button className="danger small" onClick={() => { setAsk(false); onDelete(); }}>{t('Ja, löschen')}</button>
           <button className="ghost small" onClick={() => setAsk(false)}>{t('Abbrechen')}</button>

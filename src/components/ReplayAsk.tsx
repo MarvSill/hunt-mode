@@ -46,7 +46,7 @@ export default function ReplayAsk({ gameId, name, onClose }: { gameId: string; n
         <button type="button" className="primary block big" disabled={busy} onClick={direct}>
           {busy ? t('Erstelle …') : t('Gleich nochmal: alles gleich')}
         </button>
-        <span className="small muted">{t('Gleiche Regeln, gleiche Karte, und alle von vorher sind sofort wieder dabei (mit ihrer Rolle). Du kommst direkt in die Lobby und kannst starten.')}</span>
+        <span className="small muted">{t('Gleiche Regeln, gleiche Karte, alle wieder dabei. Direkt in die Lobby.')}</span>
         {error && <div className="notice error small">{error}</div>}
         <hr style={{ border: 0, borderTop: '1px solid var(--border)', width: '100%', margin: '4px 0' }} />
         <span className="small">{t('Oder zuerst etwas ändern:')}</span>

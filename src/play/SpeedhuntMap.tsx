@@ -85,7 +85,7 @@ export function SpeedhuntDialog({ s, act, onClose }: Pick<PanelProps, 's' | 'act
         </div>
         {players.length === 0 && <div className="muted small">{t('Kein Spieler ist mehr frei.')}</div>}
         <span className="small muted">{t('Noch {0} Blitzjagden im Spiel. Dieselbe Person geht nicht zweimal hintereinander.', { 0: s.game.speedhunts_left })}</span>
-        {target && <div className="card small">{t('Du bekommst sofort den ersten Ping. Die weiteren fragst du danach mit einem Tippen auf der Karte ab ({0} Abfragen).', { 0: s.game.config.speedhunt.queries })} {t('Du hast dafür höchstens {0} Zeit, danach verfallen übrige Abfragen.', { 0: formatMinutes(blitzMinutes(s.game.config)) })}</div>}
+        {target && <div className="card small">{t('Erster Ping sofort, die weiteren per Tippen ({0} Abfragen).', { 0: s.game.config.speedhunt.queries })} {t('Du hast dafür höchstens {0} Zeit, danach verfallen übrige Abfragen.', { 0: formatMinutes(blitzMinutes(s.game.config)) })}</div>}
         {target && <strong>{t('Blitzjagd auf {0} starten?', { 0: nameTag(s, target) })}</strong>}
         <button type="button" className="block big blitz-btn" disabled={!target} onClick={() => {
           if (!target) return;
