@@ -284,3 +284,4 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Profil: Fehlermeldung verschwindet, sobald man Alter oder Zustimmung wählt.
 - 2026-12-31 Android-App: Fehlersuche per USB (webContentsDebuggingEnabled) wieder aus.
 - 2026-12-31 Spielende zeigt Name und Buchstabe („Sieger: Lea (A)“), Zahlen als „1 h 3 min · 1 Fang · 1 Blitzjagd“, ohne Preis-Kästchen. Kopfleiste: Spielname entfernt, nach dem Ende „Spiel beendet“, sonst „Fluchtpunkt noch 12:01 offen“. Hunter: „Nächster Ping um 15:57“. Joker als zwei Kacheln nebeneinander. Checkliste mit kurzen Untertiteln.
+- 2026-12-31 Karte zeichnen: Warnung, dass automatische Gefahrenstellen (OpenStreetMap) nie vollständig sind und man selbst ergänzen muss.

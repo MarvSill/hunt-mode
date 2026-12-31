@@ -1599,4 +1599,5 @@ export const en: Record<string, string> = {
   "{0} Pings": "{0} pings",
   "OK": "OK",
   "„Fang melden“, Spieler bestätigt": "“Report catch”, player confirms",
+  "Die automatischen Vorschläge kommen aus OpenStreetMap und sind nie vollständig. Es kann weitere Gefahren geben, z. B. Baustellen, neue Strassen, Gleise, Gewässer oder Privatgrund. Schau dir das Spielfeld selbst an und ergänze fehlende Stellen von Hand.": "The automatic suggestions come from OpenStreetMap and are never complete. There can be other dangers, e.g. construction sites, new roads, railway tracks, water or private property. Check the play area yourself and add missing spots by hand.",
 };
