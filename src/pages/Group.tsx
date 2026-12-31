@@ -132,7 +132,7 @@ export default function GroupPage() {
               <SectionTitle>{t('Verlauf')}</SectionTitle>
               <ListBox>
                 {past.map((x) => (
-                  <ListRow key={x.id} icon="flag" title={x.name} sub={x.start_at ? new Date(x.start_at).toLocaleDateString(locale()) : undefined} to={`/spiel/${x.id}`} value={t('Ergebnis')} />
+                  <ListRow key={x.id} icon="flag" title={x.name} sub={x.start_at ? new Date(x.start_at).toLocaleDateString(locale()) : undefined} to={`/spiel/${x.id}/live`} value={t('Ergebnis')} />
                 ))}
               </ListBox>
             </>

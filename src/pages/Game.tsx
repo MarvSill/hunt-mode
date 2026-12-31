@@ -94,7 +94,8 @@ export default function GamePage() {
   }, [id, load]);
 
   useEffect(() => {
-    if (game && ['vorsprung', 'laeuft', 'finale'].includes(game.status)) navigate(`/spiel/${game.id}/live`, { replace: true });
+    // Laufende und beendete Spiele: direkt zur Spielansicht bzw. zu Ergebnis und Wiederholung (keine Zwischenseite).
+    if (game && ['vorsprung', 'laeuft', 'finale', 'beendet', 'archiviert'].includes(game.status)) navigate(`/spiel/${game.id}/live`, { replace: true });
   }, [game?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const config = useMemo(() => (game ? parseConfig(game.config_json) : null), [game]);

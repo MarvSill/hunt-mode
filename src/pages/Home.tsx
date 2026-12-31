@@ -233,7 +233,7 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
       ...(done ? [{ key: 'replay', icon: 'replay' as const, label: t('Nochmal'), onClick: () => setReplay(true) }] : []),
       ...(onDelete ? [{ key: 'del', icon: 'trash' as const, label: t('Löschen'), onClick: () => setAsk(true) }] : []),
     ]}>
-    <Link to={`/spiel/${g.id}`} className="lrow">
+    <Link to={done ? `/spiel/${g.id}/live` : `/spiel/${g.id}`} className="lrow">
       <span className="ri" style={{ background: 'var(--surface-2)', color: done ? 'var(--muted)' : 'var(--red-2)' }}><Icon name="map" size={19} /></span>
       <span className="spacer">
         <span className="t">{g.name}</span>
