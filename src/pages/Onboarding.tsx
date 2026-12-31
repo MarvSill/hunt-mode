@@ -101,11 +101,11 @@ export default function OnboardingPage() {
         <div className="section-title" style={{ marginBottom: 0 }}>{t('Alter')}</div>
         <div className="choice" role="radiogroup" aria-label={t('Alter')}>
           <label>
-            <input type="radio" name="age" checked={age === 'minor'} onChange={() => setAge('minor')} />
+            <input type="radio" name="age" checked={age === 'minor'} onChange={() => { setAge('minor'); setError(null); }} />
             <span>{t('{0} bis 17 Jahre', { 0: minAge })}</span>
           </label>
           <label>
-            <input type="radio" name="age" checked={age === 'adult'} onChange={() => setAge('adult')} />
+            <input type="radio" name="age" checked={age === 'adult'} onChange={() => { setAge('adult'); setError(null); }} />
             <span>{t('18 oder älter')}</span>
           </label>
         </div>
@@ -134,7 +134,7 @@ export default function OnboardingPage() {
 
         <div className="section-title" style={{ marginBottom: 0 }}>{t('Regeln')}</div>
         <label className="check box">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError(null); }} />
           <span>
             {t('Ich akzeptiere die Nutzungsbedingungen und den')} <Link to="/datenschutz" onClick={() => setDraft(form, 'scroll', window.scrollY)}>{t('Datenschutz')}</Link>{t('. Mein Standort wird nur während laufender Spiele erfasst und 30 Tage nach Spielende automatisch gelöscht, ausser ein Spiel wird für immer behalten. Teilnahme auf eigenes Risiko; Gesetze und Verkehrsregeln gelten immer.')}
           </span>

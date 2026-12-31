@@ -1585,4 +1585,9 @@ export const en: Record<string, string> = {
   "{0} Joker, frei nach {1}.": "{0} jokers, unlocked after {1}.",
   "Bei kurzen Spielen nur zu Fuss.": "For short games on foot only.",
   "ÖV, Taxi, Auto, Velo und Trottinett erlaubt, so kommt man weiter.": "Public transport, taxi, car, bike and scooter allowed, so you get further.",
+  "Dein Konto bleibt erhalten. So geht es:": "Your account is kept. Here is how:",
+  "„Jetzt aktualisieren“ tippen, die Datei wird heruntergeladen.": "Tap “Update now”, the file is downloaded.",
+  "Die Datei öffnen (Benachrichtigung oder Dateien → Downloads, immer die neueste).": "Open the file (notification or Files → Downloads, always the newest).",
+  "„Aktualisieren“ tippen. Fragt das Handy, Chrome erlauben, Apps zu installieren.": "Tap “Update”. If the phone asks, allow Chrome to install apps.",
+  "Warnt Play Protect: „Mehr Details“ → „Trotzdem installieren“.": "If Play Protect warns: “More details” → “Install anyway”.",
 };

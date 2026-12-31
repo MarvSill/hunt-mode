@@ -279,3 +279,7 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Meldungen oben im Spiel: auch nach oben wegwischen; sie bleiben kürzer (4 s, wichtige 8 s statt 7 s / 15 s).
 - 2026-12-31 Fenster unten (z. B. Beitreten mit Code) rücken über die Bildschirm-Tastatur, damit man sieht, was man eintippt (iPhone legt die Tastatur sonst darüber).
 - 2026-12-31 Spiel-Zeilen: Nochmal spielen und Löschen als kleine runde Knöpfe (Löschen rot getönt) statt umrandeter Knöpfe.
+- 2026-12-31 Datenbank: Protokoll des Spiel-Takts (cron.job_run_details) wird stündlich aufgeräumt, nur die letzten 2 Tage bleiben (Migration 0042).
+- 2026-12-31 Android-Update-Hinweis mit kurzer Anleitung in 4 Schritten (Datei öffnen, Aktualisieren, Chrome erlauben, Play Protect).
+- 2026-12-31 Profil: Fehlermeldung verschwindet, sobald man Alter oder Zustimmung wählt.
+- 2026-12-31 Android-App: Fehlersuche per USB (webContentsDebuggingEnabled) wieder aus.

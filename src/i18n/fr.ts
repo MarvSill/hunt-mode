@@ -1585,4 +1585,9 @@ export const fr: Record<string, string> = {
   "{0} Joker, frei nach {1}.": "{0} jokers, débloqués après {1}.",
   "Bei kurzen Spielen nur zu Fuss.": "Pour les parties courtes, seulement à pied.",
   "ÖV, Taxi, Auto, Velo und Trottinett erlaubt, so kommt man weiter.": "Transports publics, taxi, voiture, vélo et trottinette autorisés, on va plus loin.",
+  "Dein Konto bleibt erhalten. So geht es:": "Ton compte est conservé. Voici comment faire :",
+  "„Jetzt aktualisieren“ tippen, die Datei wird heruntergeladen.": "Touche « Mettre à jour », le fichier se télécharge.",
+  "Die Datei öffnen (Benachrichtigung oder Dateien → Downloads, immer die neueste).": "Ouvre le fichier (notification ou Fichiers → Téléchargements, toujours le plus récent).",
+  "„Aktualisieren“ tippen. Fragt das Handy, Chrome erlauben, Apps zu installieren.": "Touche « Mettre à jour ». Si le téléphone le demande, autorise Chrome à installer des apps.",
+  "Warnt Play Protect: „Mehr Details“ → „Trotzdem installieren“.": "Si Play Protect avertit : « Plus de détails » → « Installer quand même ».",
 };
