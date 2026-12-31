@@ -195,7 +195,7 @@ export default function PlayPage() {
         }
       });
     }
-    for (const n of list) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), n.priority === 'kritisch' ? 15000 : 7000);
+    for (const n of list) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), n.priority === 'kritisch' ? 8000 : 4000);
   }, []);
 
   const { state: s, error, reload, offsetMs } = useGameState(id, onNew);
@@ -443,7 +443,7 @@ export default function PlayPage() {
 
       <div className="toasts">
         {toasts.slice(0, 1).map((n) => (
-          <Swipe key={n.id} className={`toast ${n.priority}`} role="status" onDismiss={() => setToasts((t) => t.filter((x) => x.id !== n.id))}>
+          <Swipe key={n.id} up className={`toast ${n.priority}`} role="status" onDismiss={() => setToasts((t) => t.filter((x) => x.id !== n.id))}>
             <div onClick={() => setToasts((t) => t.filter((x) => x.id !== n.id))}>
               {toasts.length > 1 && <span className="more">+{toasts.length - 1}</span>}
               <strong>{n.title}</strong>{n.body && <div className="small">{n.body}</div>}
