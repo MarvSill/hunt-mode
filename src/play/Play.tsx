@@ -1,3 +1,4 @@
+import { Grip } from '../components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
@@ -49,9 +50,9 @@ function loadPingCount(): number {
 const RING_LAST = '#ffd60a';
 const RING_BLITZ = '#ff3b30';
 
-// Leiste unten: Karte · Chat · Mehr (Meldungen, Alarm, Status, Regeln, Spiel steuern). Zuschauer zusätzlich: Übersicht.
+// Leiste unten: Karte · Chat · Einstellungen (Spiel steuern, Status, Meldungen, Ton, Regeln). Zuschauer zusätzlich: Übersicht.
 type Tab = 'karte' | 'aktionen' | 'chat' | 'mehr';
-const TABS: [Tab, string, IconName][] = lazy([['karte', 'Karte', 'map'], ['aktionen', 'Aktionen', 'bolt'], ['chat', 'Chat', 'chat'], ['mehr', 'Mehr', 'more']]);
+const TABS: [Tab, string, IconName][] = lazy([['karte', 'Karte', 'map'], ['aktionen', 'Aktionen', 'bolt'], ['chat', 'Chat', 'chat'], ['mehr', 'Einstellungen', 'gear']]);
 
 function beep(critical: boolean) {
   try {
@@ -98,7 +99,7 @@ const TIPS_PLAYER: GuideStep[] = lazy([
   { target: 'me', title: 'Das bist du', text: 'Dein Buchstabe. So heissen deine Pings auf der Karte (A1, A2 …).' },
   { target: 'ping', title: 'Nächster Ping', text: 'Dann sehen die Hunter, wo du gerade bist. Nur diesen Moment, nicht live. Dein Handy klingelt.' },
   { target: 'map', title: 'Karte', text: 'Mit ⛶ oben rechts wird sie gross. Dort hast du auch deine Joker.' },
-  { target: 'tabs', title: 'Unten', text: 'Chat: mit den Huntern. Mehr: Meldungen, Alarm, Regeln.' },
+  { target: 'tabs', title: 'Unten', text: 'Chat: mit den Huntern. Einstellungen: Meldungen, Ton, Regeln.' },
   { target: 'sos', title: 'SOS', text: 'Nur im echten Notfall. Das Spiel stoppt und alle kommen helfen.' },
 ]);
 
@@ -107,7 +108,7 @@ const TIPS_HUNTER: GuideStep[] = lazy([
   { target: 'me', title: 'Das bist du', text: 'Dein Zeichen im Hunter-Team.' },
   { target: 'map', title: 'Pings', text: 'Die farbigen Punkte sind die Pings der Spieler (A1, A2 …). Gelb umrandet = der neueste. Mit ⛶ wird die Karte gross.' },
   { target: 'ping', title: 'Nächster Ping', text: 'Dann kommt der nächste Standort der Spieler.' },
-  { target: 'tabs', title: 'Unten', text: 'Chat: mit jedem Spieler und dem Hunter-Team. Mehr: Meldungen, Alarm, Regeln.' },
+  { target: 'tabs', title: 'Unten', text: 'Chat: mit jedem Spieler und dem Hunter-Team. Einstellungen: Meldungen, Ton, Regeln.' },
   { target: 'sos', title: 'SOS', text: 'Nur im echten Notfall. Das Spiel stoppt und alle kommen helfen.' },
 ]);
 
@@ -228,6 +229,8 @@ export default function PlayPage() {
   };
   const [blitzOpen, setBlitzOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'joker' | 'fangen' | 'anzeige'>(null);
+  /** Einstellungen: eigene Seite für Meldungen, Ton und Regeln (statt Aufklappen). */
+  const [subPage, setSubPage] = useState<null | 'meldungen' | 'ton' | 'regeln'>(null);
   // Erstes Spiel in dieser Rolle: kurze Hinweise direkt auf der Karte (danach nie wieder).
   const [tipsDone, setTipsDone] = useState<Record<string, boolean>>({});
   const tipKey = `hm-tips-${s?.me.role ?? ''}`;
@@ -396,6 +399,7 @@ export default function PlayPage() {
     if (sosAsk) return setSosAsk(false);
     if (sheet) return setSheet(null);
     if (blitzOpen) return setBlitzOpen(false);
+    if (tab === 'mehr' && subPage) return setSubPage(null);
     if (tab === 'chat' && chatOpen && role === 'hunter') return setChatOpen(null);
     if (tab !== 'karte') return openTab('karte');
     // Im laufenden Spiel nicht hinaus (kein Zurück), nur aus dem Ergebnis.
@@ -408,6 +412,7 @@ export default function PlayPage() {
   const unseenChat = tab === 'chat' || seenChats === null ? 0 : chats - seenChats;
   function openTab(next: Tab) {
     setTab(next);
+    setSubPage(null);
     if (next === 'mehr' && s) setSeenNotes(s.notifications.length);
     if (next === 'chat' && s) setSeenChats(s.notifications.filter((n) => n.kind === 'chat').length);
   }
@@ -472,7 +477,7 @@ export default function PlayPage() {
       {sosAsk && (
         <div className="overlay sheet" role="dialog" aria-label={t('Notfall melden')} onClick={() => setSosAsk(false)}>
           <div className="card stack sheet-card emergency-card sos-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-grip" />
+            <Grip />
             <div className="row" style={{ flexWrap: 'nowrap', gap: 12 }}>
               <span className="ri big red"><Icon name="warn" size={28} /></span>
               <strong style={{ fontSize: 24 }}>{t('Notfall melden?')}</strong>
@@ -525,15 +530,22 @@ export default function PlayPage() {
               const myPending = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'wartet_auf_bestaetigung') : [];
               const myRejected = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'abgelehnt' && now - new Date(c.at).getTime() < 10 * 60000) : [];
               const meColor = colorFor(s, s.me.id);
-              const hud = (
+              const hud = (ctl: { fit: () => void; north: () => void }) => (
                 <div className="hud">
                   <div className="hud-row">
                     <span className="hud-me" data-guide="me" title={roleLabel} aria-label={roleLabel}
                       style={myTag ? { color: meColor, borderColor: meColor } : undefined}>{myTag ?? <Icon name="eye" size={17} />}</span>
-                    <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
-                    {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
-                    <span className="spacer" />
-                    {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
+                    <div className="hud-chips">
+                      <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
+                      {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
+                    </div>
+                    <div className="hud-right">
+                      {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
+                      <div className="hud-ctl">
+                        <button type="button" className="map-chip" aria-label={t('Auf das Spielfeld zoomen')} onClick={ctl.fit}>⌖</button>
+                        <button type="button" className="map-chip" aria-label={t('Nach Norden drehen')} onClick={ctl.north}>N</button>
+                      </div>
+                    </div>
                   </div>
                   <div className="map-info">
                     {role === 'spieler' && s.me.radar && (
@@ -579,7 +591,7 @@ export default function PlayPage() {
             {(sheet === 'joker' || sheet === 'anzeige') && (
               <div className="overlay sheet" role="dialog" aria-label={sheet === 'joker' ? t('Joker') : t('Anzeige')} onClick={() => setSheet(null)}>
                 <div className="card stack sheet-card" onClick={(e) => e.stopPropagation()}>
-                  <div className="sheet-grip" />
+                  <Grip />
                   {sheet === 'joker' && <JokerBox s={s} now={now} act={act} running={['laeuft', 'finale'].includes(g.status) && !g.paused} list />}
                   {sheet === 'joker' && s.me.inventory.length === 0 && <div className="muted">{t('Noch keine Joker frei.')}</div>}
                   {sheet === 'anzeige' && (() => {
@@ -638,7 +650,7 @@ export default function PlayPage() {
           )}
 
           <div className="tab-panel" style={{ display: tab === 'mehr' ? 'block' : 'none' }}>
-            {g.host && (
+            {g.host && subPage === null && (
               <div className="card host-panel">
                 <div className="row" style={{ flexWrap: 'nowrap' }}>
                   <div className="spacer" style={{ minWidth: 0 }}>
@@ -660,12 +672,48 @@ export default function PlayPage() {
                     <Link to={`/spiel/${g.id}/regeln`} className="button block"><Icon name="sliders" size={18} /> {t('Regeln ändern')}</Link>
                   </div>
                 )}
+                {role === 'spieler' && ['aktiv', 'ausserhalb'].includes(s.me.state) && (
+                  <div style={{ marginTop: 10 }}>
+                    <Confirm className="block big white" label={t('Aufgeben')} confirm={t('Wirklich aufgeben?')} onYes={() => act(() => api.giveUp(g.id))} />
+                  </div>
+                )}
                 <div style={{ marginTop: 10 }}>
                   <Confirm className="ghost block danger-text" disabled={!live} label={t('Spiel abbrechen')} confirm={t('Spiel jetzt für alle abbrechen? Dann hat keiner gewonnen.')} onYes={() => act(() => api.endGame(g.id))} />
                 </div>
               </div>
             )}
-            <h2 className="section-title">{t('Meldungen')}</h2>
+            {subPage === null && (
+              <>
+                {role === 'spieler' && <PlayerMore s={s} act={act} noGiveUp={!!g.host} />}
+                <div className="card nav-list">
+                  <button type="button" className="nav-row" onClick={() => setSubPage('meldungen')}>
+                    <span className="ico" aria-hidden="true"><Icon name="bell" size={19} /></span>
+                    <span className="spacer">{t('Meldungen')}</span>
+                    <span className="muted small">{s.notifications.filter((n) => !silentFor(role, n.kind)).length}</span>
+                    <Icon name="chevron" size={18} />
+                  </button>
+                  {role !== 'zuschauer' && (
+                    <button type="button" className="nav-row" onClick={() => setSubPage('ton')}>
+                      <span className="ico" aria-hidden="true"><Icon name="volume" size={19} /></span>
+                      <span className="spacer">{t('Ton & Vibration')}</span>
+                      <Icon name="chevron" size={18} />
+                    </button>
+                  )}
+                  <button type="button" className="nav-row" onClick={() => setSubPage('regeln')}>
+                    <span className="ico" aria-hidden="true"><Icon name="book" size={19} /></span>
+                    <span className="spacer">{t('Spielregeln')}</span>
+                    <Icon name="chevron" size={18} />
+                  </button>
+                </div>
+              </>
+            )}
+            {subPage !== null && (
+              <div className="sub-page">
+                <div className="sub-head">
+                  <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={() => setSubPage(null)}><Icon name="back" /></button>
+                  <h2>{subPage === 'meldungen' ? t('Meldungen') : subPage === 'ton' ? t('Ton & Vibration') : t('Spielregeln')}</h2>
+                </div>
+                {subPage === 'meldungen' && (
             <div className="card notes-box">
               {s.notifications.some((n) => !hiddenNotes.has(n.id)) && <div className="muted small" style={{ marginBottom: 6 }}>{t('Zur Seite wischen zum Entfernen.')}</div>}
               <ul className="list tl-notes">
@@ -684,25 +732,11 @@ export default function PlayPage() {
               </ul>
               {hiddenNotes.size > 0 && <button type="button" className="ghost small" onClick={() => setHiddenNotes(new Set())}>{t('Entfernte wieder zeigen')}</button>}
             </div>
-            {role === 'spieler' && <PlayerMore s={s} act={act} />}
-            {role !== 'zuschauer' && (
-              <details className="acc">
-                <summary>
-                  <span className="ico" aria-hidden="true" style={{ color: 'var(--yellow)' }}><Icon name="volume" size={19} /></span>
-                  <span className="spacer"><span className="t">{t('Ton & Vibration')}</span></span>
-                  <Icon name="chevron" className="chev" />
-                </summary>
-                <div className="body"><AlarmSettingsBox hunter={role === 'hunter'} /></div>
-              </details>
+                )}
+                {subPage === 'ton' && <div className="card"><AlarmSettingsBox hunter={role === 'hunter'} /></div>}
+                {subPage === 'regeln' && <div className="card"><RulesSummary config={g.config} /></div>}
+              </div>
             )}
-            <details className="acc">
-              <summary>
-                <span className="ico" aria-hidden="true"><Icon name="book" size={19} /></span>
-                <span className="spacer"><span className="t">{t('Spielregeln')}</span><span className="s" style={{ display: 'block' }}>{t('Alles Wichtige in Kürze')}</span></span>
-                <Icon name="chevron" className="chev" />
-              </summary>
-              <div className="body"><RulesSummary config={g.config} /></div>
-            </details>
           </div>
           {blitzOpen && <SpeedhuntDialog s={s} act={act} onClose={() => setBlitzOpen(false)} />}
           {tab === 'chat' && <div className="tab-panel"><Chat s={s} open={chatOpen} onOpen={setChatOpen} onLeave={() => openTab('karte')} /></div>}

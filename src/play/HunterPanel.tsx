@@ -1,6 +1,6 @@
 import { api, STATE_LABELS } from '../lib/engine';
 import { colorFor, nameTag, type PanelProps } from './common';
-import { TagAvatar } from '../components/ui';
+import { TagAvatar, Grip } from '../components/ui';
 import { t } from '../i18n';
 
 /** Fang melden: Fenster von unten, Spieler antippen. Beim Spieler erscheint sofort die Frage. */
@@ -11,7 +11,7 @@ export function ClaimSheet({ s, act, pos, onClose }: Pick<PanelProps, 's' | 'act
   return (
     <div className="overlay sheet" role="dialog" aria-label={t('Fang melden')} onClick={onClose}>
       <div className="card stack sheet-card" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
+        <Grip />
         <strong style={{ fontSize: 22 }}>{t('Wen hast du gefangen?')}</strong>
         <span className="small muted">{t('Beim Spieler erscheint sofort die Frage. Bestätigt er, ist er gefangen. Lehnt er ab, gilt der Fang nicht.')}</span>
         <div className="pick-grid">

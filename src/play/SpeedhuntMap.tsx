@@ -3,7 +3,7 @@ import { api } from '../lib/engine';
 import { countdown } from '../lib/engine';
 import { colorFor, nameTag, type PanelProps } from './common';
 import Icon from '../components/Icon';
-import { TagAvatar } from '../components/ui';
+import { TagAvatar, Grip } from '../components/ui';
 import { blitzMinutes } from '../shared/blitz';
 import { formatMinutes } from '../shared/format';
 import { t } from '../i18n';
@@ -63,7 +63,7 @@ export function SpeedhuntDialog({ s, act, onClose }: Pick<PanelProps, 's' | 'act
   return (
     <div className="overlay sheet" role="dialog" aria-label={t('Blitzjagd starten')} onClick={onClose}>
       <div className="card stack sheet-card" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
+        <Grip />
         <div className="row" style={{ flexWrap: 'nowrap', gap: 12 }}>
           <span className="ri big blitz"><Icon name="bolt" size={22} /></span>
           <div className="spacer">

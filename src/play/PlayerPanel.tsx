@@ -3,7 +3,7 @@ import { formatMinutes } from '../shared/format';
 import { colorFor, Confirm, nameOf, Section, tagOf, type PanelProps } from './common';
 import { t } from '../i18n';
 import Icon, { type IconName } from '../components/Icon';
-import { Ring, TagAvatar } from '../components/ui';
+import { Ring, TagAvatar, Grip } from '../components/ui';
 
 /** Linien-Icon je Joker (statt Emoji). */
 export function jokerIcon(type: string): IconName {
@@ -61,11 +61,12 @@ export function PlayerAlerts({ s, now, act, compact = false }: Pick<PanelProps, 
 }
 
 /** "Mehr" der Spieler: Status (Joker-Wirkungen, live) und Aufgeben. */
-export function PlayerMore({ s, act }: Pick<PanelProps, 's' | 'act'>) {
+export function PlayerMore({ s, act, noGiveUp = false }: Pick<PanelProps, 's' | 'act'> & { noGiveUp?: boolean }) {
   const me = s.me;
   const g = s.game;
   const active = ['aktiv', 'ausserhalb'].includes(me.state);
   const effects = me.effects.filter((e) => e.type !== 'fake_ping' && e.type !== 'hunter_snapshot' && e.type !== 'leo' && e.type !== 'naehe_radar');
+  if (!me.live && effects.length === 0 && (!active || noGiveUp)) return null;
   return (
     <Section title={t('Status')}>
       <div className="grid2">
@@ -74,7 +75,7 @@ export function PlayerMore({ s, act }: Pick<PanelProps, 's' | 'act'>) {
       {effects.map((e) => (
         <div key={e.id} className="badge green">{ITEM_LABELS[e.type] ?? e.type} {t('bis')} {clock(e.ends_at)}</div>
       ))}
-      {active && <Confirm className="ghost block" label={t('Aufgeben')} confirm={t('Wirklich aufgeben?')} onYes={() => act(() => api.giveUp(g.id))} />}
+      {active && !noGiveUp && <Confirm className="ghost block" label={t('Aufgeben')} confirm={t('Wirklich aufgeben?')} onYes={() => act(() => api.giveUp(g.id))} />}
     </Section>
   );
 }
@@ -141,7 +142,7 @@ export function CatchAsk({ s, act, now }: Pick<PanelProps, 's' | 'act' | 'now'>)
   return (
     <div className="overlay sheet catch-ask" role="alertdialog" aria-modal="true" aria-label={t('Wurdest du gefangen?')}>
       <div className="card stack sheet-card">
-        <div className="sheet-grip" />
+        <Grip />
         <div className="row" style={{ flexWrap: 'nowrap', gap: 14 }}>
           {htag && pendingCatch.hunter_id ? <TagAvatar tag={htag} color={colorFor(s, pendingCatch.hunter_id)} size={52} /> : <span className="ri big red"><Icon name="hand" size={26} /></span>}
           <div className="spacer" style={{ minWidth: 0 }}>

@@ -120,7 +120,7 @@ export default function GroupPage() {
             {current.map((x) => {
               const lobby = ['entwurf', 'geplant', 'lobby'].includes(x.status);
               return (
-                <ListRow key={x.id} icon="map" color="#ff7a45" title={x.name} sub={lobby ? t('Code {0}', { 0: x.code }) : undefined} to={lobby ? `/beitreten/${x.code}` : `/spiel/${x.id}`}>
+                <ListRow key={x.id} icon="map" color="#22c7b8" title={x.name} sub={lobby ? t('Code {0}', { 0: x.code }) : undefined} to={lobby ? `/beitreten/${x.code}` : `/spiel/${x.id}`}>
                   <StatusChip status={x.status} />
                 </ListRow>
               );
