@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
+import { Avatar } from '../components/ui';
 import IssueList from '../components/IssueList';
 import RulesSummary from '../components/RulesSummary';
 import { useAuth } from '../lib/auth';
@@ -30,6 +31,8 @@ import Loader from '../components/Loader';
 import { t, lazy } from '../i18n';
 import Guide, { type GuideStep } from '../components/Guide';
 import InviteFriends from '../components/InviteFriends';
+/** Lobby: Personen nach Rolle sortiert (Spieler, Hunter, Zuschauer, noch offen). */
+const ROLE_ORDER = ['spieler', 'hunter', 'zuschauer', 'offen'];
 
 const ASSIGNABLE: Role[] = ['offen', 'spieler', 'hunter', 'zuschauer'];
 const WISHABLE: Role[] = ['spieler', 'hunter', 'zuschauer'];
@@ -290,9 +293,9 @@ export default function GamePage() {
       {inLobby && <>
       <div className="section-title">{t('Dabei (')}{roster.length})</div>
       <div className="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
-        {roster.map((r) => (
+        {[...roster].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role)).map((r) => (
           <div key={r.participant_id} className="person">
-            <div className="avatar">{r.display_name.charAt(0).toUpperCase()}</div>
+            <Avatar name={r.display_name} id={r.user_id} size={40} />
             <div className="spacer">
               <div style={{ fontWeight: 600 }}>
                 {r.display_name} {r.user_id === game.host_id && <span className="badge">{t('Host')}</span>}

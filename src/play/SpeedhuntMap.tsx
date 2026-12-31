@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { api } from '../lib/engine';
 import { countdown } from '../lib/engine';
-import { nameTag, type PanelProps } from './common';
+import { colorFor, nameTag, type PanelProps } from './common';
+import Icon from '../components/Icon';
+import { TagAvatar } from '../components/ui';
 import { blitzMinutes } from '../shared/blitz';
 import { formatMinutes } from '../shared/format';
 import { t } from '../i18n';
@@ -24,14 +26,14 @@ export function SpeedhuntButtons({ s, now, act, onOpen }: Pick<PanelProps, 's' |
         const left = sh.queries_total - sh.queries_used;
         return (
           <button key={sh.id} type="button" className="map-chip blitz" disabled={!live || left <= 0} onClick={() => setAsk(sh.id)}>
-            ⚡ {t('Nächster Ping: {0} ({1} übrig)', { 0: nameTag(s, sh.target_id), 1: left })}{sh.deadline_at && !g.paused ? ` · ${countdown(sh.deadline_at, now)}` : ''}
+            <Icon name="bolt" size={15} /> {t('Nächster Ping: {0} ({1} übrig)', { 0: nameTag(s, sh.target_id), 1: left })}{sh.deadline_at && !g.paused ? ` · ${countdown(sh.deadline_at, now)}` : ''}
           </button>
         );
       })}
       {asked && (
         <div className="overlay" role="dialog" aria-label={t('Nächsten Ping abfragen?')} onClick={() => setAsk(null)}>
           <div className="card stack" style={{ maxWidth: 440, width: '100%', background: 'var(--surface)' }} onClick={(e) => e.stopPropagation()}>
-            <strong style={{ fontSize: 20 }}>⚡ {t('Nächsten Ping von {0} abfragen?', { 0: nameTag(s, asked.target_id) })}</strong>
+            <strong style={{ fontSize: 20 }}>{t('Nächsten Ping von {0} abfragen?', { 0: nameTag(s, asked.target_id) })}</strong>
             <span className="small">{t('Danach bleiben noch {0} Abfragen.', { 0: Math.max(0, asked.queries_total - asked.queries_used - 1) })}{asked.deadline_at ? ` ${t('Die Blitzjagd endet in {0}.', { 0: countdown(asked.deadline_at, now) })}` : ''}</span>
             <button type="button" className="danger block big" onClick={() => {
               const id = asked.id;
@@ -43,7 +45,7 @@ export function SpeedhuntButtons({ s, now, act, onOpen }: Pick<PanelProps, 's' |
         </div>
       )}
       <button type="button" className="map-chip blitz" disabled={!live || g.speedhunts_left <= 0} onClick={onOpen}>
-        ⚡ {t('Blitzjagd')} ({g.speedhunts_left})
+        <Icon name="bolt" size={17} /> {t('Blitzjagd')} ({g.speedhunts_left})
       </button>
     </>
   );
@@ -59,35 +61,39 @@ export function SpeedhuntDialog({ s, act, onClose }: Pick<PanelProps, 's' | 'act
     running.has(id) ? t('läuft schon') : last?.target_id === id ? t('war gerade dran') : prot ? t('geschützt') : null;
 
   return (
-    <div className="overlay" role="dialog" aria-label={t('Blitzjagd starten')} onClick={onClose}>
-      <div className="card stack" style={{ maxWidth: 440, width: '100%', background: 'var(--surface)' }} onClick={(e) => e.stopPropagation()}>
-        {!target ? (
-          <>
-            <strong style={{ fontSize: 20 }}>⚡ {t('Blitzjagd: auf wen?')}</strong>
-            <span className="small muted">{t('Noch {0} Blitzjagden im Spiel. Dieselbe Person geht nicht zweimal hintereinander.', { 0: s.game.speedhunts_left })}</span>
-            {players.map((p) => {
-              const no = why(p.id, p.protected);
-              return (
-                <button key={p.id} type="button" className="block" disabled={!!no} onClick={() => setTarget(p.id)}>
-                  {nameTag(s, p.id)}{no ? ` (${no})` : ''}
-                </button>
-              );
-            })}
-            {players.length === 0 && <div className="muted small">{t('Kein Spieler ist mehr frei.')}</div>}
-            <button type="button" className="ghost block" onClick={onClose}>{t('Abbrechen')}</button>
-          </>
-        ) : (
-          <>
-            <strong style={{ fontSize: 20 }}>⚡ {t('Blitzjagd auf {0} starten?', { 0: nameTag(s, target) })}</strong>
-            <span className="small">{t('Du bekommst sofort den ersten Ping. Die weiteren fragst du danach mit einem Tippen auf der Karte ab ({0} Abfragen).', { 0: s.game.config.speedhunt.queries })} {t('Du hast dafür höchstens {0} Zeit, danach verfallen übrige Abfragen.', { 0: formatMinutes(blitzMinutes(s.game.config)) })}</span>
-            <button type="button" className="danger block big" onClick={() => {
-              const id = target;
-              onClose();
-              void act(() => api.speedhuntStart(s.game.id, id), t('Blitzjagd läuft: erster Ping ist da.'));
-            }}>{t('Ja, Blitzjagd starten')}</button>
-            <button type="button" className="ghost block" onClick={() => setTarget(null)}>{t('Zurück')}</button>
-          </>
-        )}
+    <div className="overlay sheet" role="dialog" aria-label={t('Blitzjagd starten')} onClick={onClose}>
+      <div className="card stack sheet-card" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="row" style={{ flexWrap: 'nowrap', gap: 12 }}>
+          <span className="ri big blitz"><Icon name="bolt" size={22} /></span>
+          <div className="spacer">
+            <strong style={{ fontSize: 22 }}>{t('Blitzjagd')}</strong>
+            <div className="small muted">{t('Blitzjagd: auf wen?')}</div>
+          </div>
+        </div>
+        <div className="pick-grid">
+          {players.map((p) => {
+            const no = why(p.id, p.protected);
+            return (
+              <button key={p.id} type="button" className={`pick${target === p.id ? ' on blitz' : ''}`} disabled={!!no} aria-pressed={target === p.id} onClick={() => setTarget(p.id)}>
+                <TagAvatar tag={p.tag ?? '?'} color={colorFor(s, p.id)} size={40} />
+                <strong>{nameTag(s, p.id)}</strong>
+                {no && <span className="tiny muted">{no}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {players.length === 0 && <div className="muted small">{t('Kein Spieler ist mehr frei.')}</div>}
+        <span className="small muted">{t('Noch {0} Blitzjagden im Spiel. Dieselbe Person geht nicht zweimal hintereinander.', { 0: s.game.speedhunts_left })}</span>
+        {target && <div className="card small">{t('Du bekommst sofort den ersten Ping. Die weiteren fragst du danach mit einem Tippen auf der Karte ab ({0} Abfragen).', { 0: s.game.config.speedhunt.queries })} {t('Du hast dafür höchstens {0} Zeit, danach verfallen übrige Abfragen.', { 0: formatMinutes(blitzMinutes(s.game.config)) })}</div>}
+        {target && <strong>{t('Blitzjagd auf {0} starten?', { 0: nameTag(s, target) })}</strong>}
+        <button type="button" className="block big blitz-btn" disabled={!target} onClick={() => {
+          if (!target) return;
+          const id = target;
+          onClose();
+          void act(() => api.speedhuntStart(s.game.id, id), t('Blitzjagd läuft: erster Ping ist da.'));
+        }}><Icon name="bolt" size={20} /> {t('Ja, Blitzjagd starten')}</button>
+        <button type="button" className="ghost block" onClick={onClose}>{t('Abbrechen')}</button>
       </div>
     </div>
   );

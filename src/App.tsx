@@ -33,7 +33,7 @@ export default function App() {
   const { loading, session, profile, hasEmergencyContact, recovering } = useAuth();
   const location = useLocation();
   // Untere Leiste nur auf den Hauptseiten; in Spiel, Karte und Erstellen stört sie.
-  const showNav = ['/', '/beitreten', '/freunde', '/gruppen', '/profil'].includes(location.pathname) || /^\/gruppen\//.test(location.pathname);
+  const showNav = ['/', '/freunde', '/gruppen', '/profil'].includes(location.pathname) || /^\/gruppen\//.test(location.pathname);
   const [introDone, setIntroDone] = useState(introSeen);
   const [langDone, setLangDone] = useState(langChosen);
 
@@ -64,7 +64,8 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/neu" element={<NewGamePage />} />
         <Route path="/neu/eigenes" element={<NewGamePage />} />
-        <Route path="/beitreten" element={<JoinPage />} />
+        {/* Beitreten geht auf der Startseite; der alte Link führt dorthin. Einladungslinks mit Code bleiben. */}
+        <Route path="/beitreten" element={<Navigate to="/" replace />} />
         <Route path="/beitreten/:code" element={<JoinPage />} />
         <Route path="/spiel/:id" element={<GamePage />} />
         <Route path="/spiel/:id/regeln" element={<RulesPage />} />
@@ -75,6 +76,7 @@ export default function App() {
         <Route path="/gruppen/:id" element={<GroupPage />} />
         <Route path="/gruppe/:code" element={<GroupsPage />} />
         <Route path="/profil" element={<ProfilePage />} />
+        <Route path="/profil/:teil" element={<ProfilePage />} />
         <Route path="/hilfe" element={<IntroPage />} />
         <Route path="/datenschutz" element={<PrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -83,7 +85,6 @@ export default function App() {
       {(showNav || /^\/spiel\/[^/]+\/?$/.test(location.pathname)) && <RunningGamePrompt />}
       {showNav && <nav className="nav">
         <NavLink to="/" end><Icon name="home" />{t('Start')}</NavLink>
-        <NavLink to="/beitreten"><Icon name="join" />{t('Beitreten')}</NavLink>
         <NavLink to="/freunde"><Icon name="friends" />{t('Freunde')}</NavLink>
         <NavLink to="/gruppen"><Icon name="users" />{t('Gruppen')}</NavLink>
         <NavLink to="/profil"><Icon name="user" />{t('Profil')}</NavLink>
