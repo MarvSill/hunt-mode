@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Icon from '../components/Icon';
+import Icon, { type IconName } from '../components/Icon';
 import { useAuth } from '../lib/auth';
 import { STATUS_LABELS, deleteGame, joinGame, myGames, type Game } from '../lib/games';
 import { errorText } from '../lib/supabase';
@@ -229,7 +229,10 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
   return (
     <>
     {replay && <ReplayAsk gameId={g.id} name={g.name} onClose={() => setReplay(false)} />}
-    <SwipeReveal enabled={!!onDelete} onAction={() => setAsk(true)}>
+    <SwipeReveal actions={[
+      ...(done ? [{ key: 'replay', icon: 'replay' as const, label: t('Nochmal'), onClick: () => setReplay(true) }] : []),
+      ...(onDelete ? [{ key: 'del', icon: 'trash' as const, label: t('Löschen'), onClick: () => setAsk(true) }] : []),
+    ]}>
     <Link to={`/spiel/${g.id}`} className="lrow">
       <span className="ri" style={{ background: 'var(--surface-2)', color: done ? 'var(--muted)' : 'var(--red-2)' }}><Icon name="map" size={19} /></span>
       <span className="spacer">
@@ -237,13 +240,6 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
         <span className="s">{[!done && t('Code {0}', { 0: g.code }), host && t('du bist Host'), when].filter(Boolean).join(' · ')}</span>
         <span style={{ marginTop: 6 }}><StatusChip status={g.status} /></span>
       </span>
-      {done && (
-        <button type="button" className="row-act" aria-label={t('Nochmal spielen')} title={t('Nochmal spielen')}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setReplay(true); }}><Icon name="replay" size={17} /></button>
-      )}
-      {onDelete && (
-        <button type="button" className="row-act del" aria-label={t('Spiel löschen')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAsk(true); }}><Icon name="trash" size={17} /></button>
-      )}
       <span className="chev"><Icon name="chevron" size={19} /></span>
     </Link>
     </SwipeReveal>
@@ -252,23 +248,28 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
 }
 
 /**
- * Zur Seite wischen (nach rechts oder links) zeigt dahinter „Löschen“, wie in Mail-Apps. Antippen von „Löschen“
- * fragt noch einmal nach. Kurzes Antippen der Zeile öffnet sie wie bisher.
+ * Zur Seite wischen (nach rechts oder links) zeigt dahinter die Knöpfe (Nochmal spielen, Löschen), wie in Mail-Apps.
+ * Auf der Zeile selbst stehen keine Knöpfe, damit sie ruhig aussieht. Kurzes Antippen öffnet sie wie bisher.
  */
-function SwipeReveal({ enabled, onAction, children }: { enabled: boolean; onAction: () => void; children: ReactNode }) {
-  const W = 92;
+interface SwipeAction { key: string; icon: IconName; label: string; onClick: () => void }
+function SwipeReveal({ actions, children }: { actions: SwipeAction[]; children: ReactNode }) {
+  const W = 84 * actions.length;
   const start = useRef<{ x: number; y: number; base: number; id: number } | null>(null);
   const moved = useRef(false);
   const [dx, setDx] = useState(0);
   const [drag, setDrag] = useState(false);
-  if (!enabled) return <>{children}</>;
+  if (actions.length === 0) return <>{children}</>;
   const side = dx > 0 ? 'left' : dx < 0 ? 'right' : null;
   return (
     <div className="swipe-reveal">
       {side && (
-        <button type="button" className={`swipe-del ${side}`} style={{ width: Math.max(W, Math.abs(dx)) }} onClick={() => { setDx(0); onAction(); }}>
-          <Icon name="trash" size={20} /><span>{t('Löschen')}</span>
-        </button>
+        <div className={`swipe-acts ${side}`} style={{ width: Math.max(W, Math.abs(dx)) }}>
+          {actions.map((a) => (
+            <button key={a.key} type="button" className={`swipe-del ${a.key}`} onClick={() => { setDx(0); a.onClick(); }}>
+              <Icon name={a.icon} size={20} /><span>{a.label}</span>
+            </button>
+          ))}
+        </div>
       )}
       <div className="swipe-front" style={{ transform: `translateX(${dx}px)`, transition: drag ? 'none' : 'transform .2s' }}
         onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY, base: dx, id: e.pointerId }; moved.current = false; }}

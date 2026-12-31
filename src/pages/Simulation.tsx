@@ -53,9 +53,9 @@ function posOf(who: Who, m: number): [number, number] {
   return p[p.length - 1][1];
 }
 
-/** Pings: alle 10 min ab Ende Vorsprung + 10; B ist mit dem Joker 27–37 geschützt, A ab 45 gefangen. Blitzjagd auf A: 35, 37, 39. */
+/** Pings: beim Jagdbeginn und danach alle 10 min; B ist mit dem Joker 27–37 geschützt, A ab 45 gefangen. Blitzjagd auf A: 35, 37, 39. */
 const PINGS: { who: Who; m: number; blitz?: boolean }[] = [
-  { who: 'A', m: 20 }, { who: 'B', m: 20 }, { who: 'A', m: 30 },
+  { who: 'A', m: 10 }, { who: 'B', m: 10 }, { who: 'A', m: 20 }, { who: 'B', m: 20 }, { who: 'A', m: 30 },
   { who: 'A', m: 35, blitz: true }, { who: 'A', m: 37, blitz: true }, { who: 'A', m: 39, blitz: true },
   { who: 'A', m: 40 }, { who: 'B', m: 40 }, { who: 'B', m: 50 }, { who: 'B', m: 60 }, { who: 'B', m: 70 }, { who: 'B', m: 80 },
 ].map((p) => ({ ...p, who: p.who as Who }));
@@ -74,15 +74,15 @@ function events(): Ev[] {
       hunter: t('Ihr wartet am Startpunkt, bis der Vorsprung vorbei ist. Nutzt die Zeit im Hunter-Chat für einen Plan.'),
       zuschauer: t('Die Spieler laufen los, die Hunter warten am Startpunkt.') } },
     { m: HEAD, key: 'jagd', title: t('Die Jagd beginnt'), text: {
-      spieler: t('Jetzt dürfen die Hunter los. Sie wissen noch nicht, wo du bist, bis zum ersten Ping.'),
-      hunter: t('Los gehts! Verteilt euch. Wo die Spieler sind, seht ihr erst beim ersten Ping.'),
+      spieler: t('Jetzt dürfen die Hunter los. Gleichzeitig kommt der erste Ping.'),
+      hunter: t('Los gehts! Gleichzeitig kommt der erste Ping: Jetzt seht ihr, wo die Spieler sind.'),
       zuschauer: t('Die Hunter laufen los und verteilen sich im Spielfeld.') } },
-    { m: 20, key: 'ping', title: t('Ping'), text: {
+    { m: 10.01, key: 'ping', title: t('Ping'), text: {
       spieler: t('Dein Handy klingelt: Die Hunter sehen jetzt, wo du gerade bist (A1). Nur diesen einen Moment, nicht live. Danach weiterlaufen! Den Ping von B siehst du auch.'),
       hunter: t('Ping! Ihr seht, wo A und B gerade sind (A1, B1). Das ist nicht live: bis ihr dort seid, sind sie weg. Der neueste Ping ist gelb umrandet.'),
       zuschauer: t('Alle 10 Minuten gibt es einen Ping: Die Hunter sehen den Standort jedes Spielers in diesem Moment.') } },
     { m: 27, key: 'joker', title: t('Joker: Regeneration'), text: {
-      spieler: t('B setzt den Joker „Regeneration“ ein: 10 Minuten lang wird B nicht gepingt, und keine Blitzjagd auf B ist möglich. Fangen geht aber weiterhin. Joker werden nach einer Spielzeit frei.'),
+      spieler: t('B setzt den Joker „Regeneration“ ein: 10 Minuten lang wird B nicht gepingt, und keine Blitzjagd auf B ist möglich. Fangen geht aber weiterhin. Jeden Joker hat man höchstens einmal.'),
       hunter: t('B hat einen Joker eingesetzt. Beim nächsten Ping fehlt B. Das seht ihr in den Meldungen.'),
       zuschauer: t('B setzt „Regeneration“ ein und ist 10 Minuten vor Pings geschützt.') } },
     { m: 35, key: 'blitz', title: t('Blitzjagd auf A'), text: {
@@ -221,7 +221,7 @@ export default function SimulationPage() {
     );
   }
 
-  const nextPing = [20, 30, 40, 50, 60, 70, 80].find((x) => x > m);
+  const nextPing = [10, 20, 30, 40, 50, 60, 70, 80].find((x) => x > m + 0.02);
   const head = m < HEAD ? t('Jagd in {0}', { 0: clockText(HEAD - m) }) : m < EXIT_OPEN ? t('Ende in {0}', { 0: clockText(EXIT_OPEN - m) }) : m < TOTAL ? t('Fluchtpunkt noch {0} offen', { 0: clockText(TOTAL - m) }) : t('Spiel beendet');
   const me = view === 'spieler' ? 'A' : view === 'hunter' ? 'H1' : null;
   const status = view === 'spieler'

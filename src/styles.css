@@ -971,3 +971,42 @@ html:has(.wiz-page), body:has(.wiz-page) { overscroll-behavior: none; }
 .app.wiz-page .wiz-sum > div { padding: 10px 0; }
 .app.wiz-page .wiz-q { margin-bottom: 6px; }
 .app.wiz-page .wiz-s { margin-bottom: 16px; }
+.swipe-acts { position: absolute; top: 0; bottom: 0; z-index: 0; display: flex; }
+.swipe-acts.left { left: 0; }
+.swipe-acts.right { right: 0; }
+.swipe-acts .swipe-del { position: static; flex: 1; }
+.swipe-acts .swipe-del.replay { background: #1f6feb; }
+
+/* Helfer mit Figur (ersetzt die alte Karte) */
+.guide-card { position: fixed; left: 10px; right: 10px; top: auto; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 2050; max-width: 560px; margin: 0 auto;
+  display: flex; align-items: flex-end; gap: 8px; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; pointer-events: none; }
+.guide-card.top { top: calc(env(safe-area-inset-top) + 10px); bottom: auto; align-items: flex-start; padding: 0; border: 0; }
+.guide-card > * { pointer-events: auto; }
+.guide-me { flex: none; background: none; border: 0; padding: 0; min-height: 0; width: auto; height: auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+.guide-buddy.talk .gb-mouth { animation: gb-talk .9s ease-in-out infinite; transform-origin: 32px 39px; }
+.guide-buddy .gb-eyes { animation: gb-blink 4s infinite; transform-origin: 32px 31px; }
+@keyframes gb-talk { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
+@keyframes gb-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.guide-bubble { position: relative; flex: 1; min-width: 0; background: #fff; color: #0a0d13; border-radius: 20px; padding: 12px 14px; box-shadow: 0 12px 34px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 4px; }
+.guide-bubble::before { content: ''; position: absolute; left: -7px; bottom: 18px; width: 16px; height: 16px; background: #fff; transform: rotate(45deg); border-radius: 3px; }
+.guide-card.top .guide-bubble::before { bottom: auto; top: 18px; }
+.guide-head { display: flex; align-items: center; }
+.guide-step { flex: 1; font-size: 12px; font-weight: 800; color: #6b7280; letter-spacing: .04em; text-transform: uppercase; }
+.guide-x { background: none; border: 0; color: #6b7280; min-height: 0; width: 32px; height: 32px; padding: 0; font-size: 16px; }
+.guide-bubble strong { font-size: 16px; }
+.guide-text { font-size: 14px; line-height: 1.4; color: #1f2937; }
+.guide-dots { display: flex; gap: 4px; margin: 4px 0 2px; }
+.guide-dots i { width: 6px; height: 6px; border-radius: 9px; background: #d1d5db; }
+.guide-dots i.ok { background: #9ca3af; }
+.guide-dots i.on { width: 16px; background: var(--red); }
+.guide-nav { display: flex; align-items: center; gap: 8px; }
+.guide-nav button.small { min-height: 40px; padding: 6px 16px; }
+.guide-nav .ghost { color: #0a0d13; border-color: #d1d5db; }
+.guide-card.mini { left: auto; right: 10px; width: auto; align-items: center; }
+.guide-mini-t { background: #fff; color: #0a0d13; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 12px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.guide-focus { outline: 3px solid #ffd60a; outline-offset: 4px; border-radius: 14px; box-shadow: 0 0 0 8px rgba(255,214,10,.18); }
+.guide-card.at { align-items: flex-start; }
+.guide-card.at .guide-bubble::before { bottom: auto; top: 18px; }
+.guide-card.at.above { align-items: flex-end; }
+.guide-card.at.above .guide-bubble::before { top: auto; bottom: 18px; }
+.guide-card .guide-me { background: none !important; border: 0 !important; box-shadow: none !important; }

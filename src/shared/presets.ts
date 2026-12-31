@@ -4,6 +4,7 @@
  * Vorlage überschreibt nur, was abweicht. Alle Spiele laufen am Stück.
  */
 import { defaultConfig, mergeConfig, type DeepPartial, type GameConfig } from './config';
+import { recJokers } from './recommend';
 
 export interface Preset {
   id: string;
@@ -37,12 +38,7 @@ export const PRESETS: Preset[] = [
       out_of_bounds: { max_minutes: 30, on_timeout: 'catch' },
       joker: {
         enabled: true,
-        types: [
-          { type: 'regeneration', minutes: 60, after_minutes: 120 },
-          { type: 'hunter_erfragen', after_minutes: 480 },
-          { type: 'regeneration', minutes: 60, after_minutes: 840 },
-          { type: 'hunter_erfragen', after_minutes: 1200 },
-        ],
+        types: recJokers(1440, 45),
       },
       taskforce: { bounty_per_catch: 0 },
       exit: { enabled: true, reveal_minutes_before_end: 60 },
@@ -71,11 +67,7 @@ export const PRESETS: Preset[] = [
       out_of_bounds: { max_minutes: 5, on_timeout: 'catch' },
       joker: {
         enabled: true,
-        types: [
-          { type: 'regeneration', minutes: 15, after_minutes: 30 },
-          { type: 'hunter_erfragen', after_minutes: 75 },
-          { type: 'regeneration', minutes: 15, after_minutes: 120 },
-        ],
+        types: recJokers(180, 15),
       },
       taskforce: { bounty_per_catch: 0 },
       exit: { enabled: true, reveal_minutes_before_end: 20 },
@@ -105,10 +97,7 @@ export const PRESETS: Preset[] = [
       transport: { motorized_allowed: false, bikes_allowed: false },
       joker: {
         enabled: true,
-        types: [
-          { type: 'regeneration', minutes: 8, after_minutes: 20 },
-          { type: 'regeneration', minutes: 8, after_minutes: 50 },
-        ],
+        types: recJokers(90, 10),
       },
       taskforce: { bounty_per_catch: 0 },
       exit: { enabled: false },

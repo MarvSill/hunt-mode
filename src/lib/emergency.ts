@@ -110,18 +110,33 @@ const ZONES: Record<string, string> = {
   'Africa/Johannesburg': 'ZA', 'Africa/Nairobi': 'KE',
 };
 
-/** Land des Handys: zuerst aus der Zeitzone, sonst aus der Sprache (de-CH → CH). null = unbekannt. */
-export function detectCountry(): string | null {
+/** UTC-Abstand einer Zeitzone jetzt, z. B. „GMT+1“. */
+function offsetOf(zone: string): string | null {
   try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && ZONES[tz]) return ZONES[tz];
-  } catch { /* egal */ }
+    return new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(new Date())
+      .find((x) => x.type === 'timeZoneName')?.value ?? null;
+  } catch { return null; }
+}
+
+/**
+ * Land des Handys. Zeitzone zuerst; gibt die Sprache ein Land an (de-CH → CH), das gerade die gleiche Uhrzeit hat,
+ * gilt die Sprache (z. B. Schweiz mit Zeitzone Berlin). Auf Reisen in andere Zeitzonen gilt die Zeitzone. null = unbekannt.
+ */
+export function detectCountry(): string | null {
+  let tz: string | null = null;
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { /* egal */ }
+  const byZone = tz ? ZONES[tz] ?? null : null;
   const langs = typeof navigator !== 'undefined' ? [...(navigator.languages ?? []), navigator.language] : [];
+  let byLang: string | null = null;
   for (const l of langs) {
     const m = /[-_]([A-Z]{2})\b/.exec(l ?? '');
-    if (m && NUMBERS[m[1]]) return m[1];
+    if (m && NUMBERS[m[1]]) { byLang = m[1]; break; }
   }
-  return null;
+  if (byLang && byLang !== byZone && tz) {
+    const zone = Object.keys(ZONES).find((z) => ZONES[z] === byLang);
+    if (zone && offsetOf(zone) === offsetOf(tz)) return byLang;
+  }
+  return byZone ?? byLang;
 }
 
 /** Die (höchstens drei) Nummern für ein Land; unbekannt: 112. */

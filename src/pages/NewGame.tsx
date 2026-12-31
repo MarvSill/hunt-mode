@@ -18,12 +18,12 @@ import { validateConfig } from '../shared/validation';
 import { fitTimes } from '../shared/timeRules';
 import { t, lazy } from '../i18n';
 import { Recommend } from '../components/ui';
-import { applyAll, recommendations } from '../shared/recommend';
+import { applyAll, recDuration, recommendations, recSplit } from '../shared/recommend';
 
 /** Kurze Spiele zuerst: die meisten Gruppen fangen klein an. */
 const ORDER = ['schnell_90min', 'stadtabend_3h', 'wochenende_24h'];
 /** Schnellwahl der Spielzeit; jede andere Zeit mit − / +. */
-const QUICK_TIMES = [60, 90, 120, 180, 240, 360, 1440];
+const QUICK_TIMES = [30, 60, 90, 120, 180, 240, 360, 1440];
 
 function presetConfig(id: string): GameConfig {
   const c = configFromPreset(id);
@@ -37,13 +37,7 @@ const GUIDE: GuideStep[] = lazy([
   { target: 'name', title: 'Name', text: 'Gib dem Spiel einen Namen, z. B. den Ort. Den sehen alle, die mitspielen.' },
   { target: 'people', title: 'Wie viele seid ihr?', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Du kannst es später noch ändern.' },
   { target: 'time', title: 'Wie viel Zeit habt ihr?', text: 'Wähle eine Zeit oder stelle sie mit − und + ein. Alles andere stellt die App passend ein. Du musst danach nichts mehr ändern.' },
-  { target: 'q-👥', title: 'Spieler und Hunter', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Ein Hunter auf drei bis vier Spieler ist ein guter Anfang.' },
-  { target: 'q-⏱️', title: 'Zeit', text: 'Wie lange das Spiel dauert und wie viel Vorsprung die Spieler haben. Der Vorsprung gehört zur Spielzeit.' },
-  { target: 'q-📍', title: 'Pings', text: 'Wie oft die Hunter sehen, wo jeder Spieler gerade ist (nur diesen Moment, nicht live). Kürzer = schwerer für die Spieler.' },
-  { target: 'q-⚡', title: 'Blitzjagd', text: 'Die Hunter können ein paar Mal einen Spieler mehrmals kurz hintereinander orten. Hier stellst du ein, wie oft.' },
-  { target: 'q-🏁', title: 'Fangen und Gewinnen', text: 'Mit Fluchtpunkt müssen die Spieler am Schluss zu einem Ziel. Ohne Fluchtpunkt gewinnt, wer bis zum Ende frei bleibt.' },
-  { target: 'q-🃏', title: 'Joker', text: 'Hilfen für die Spieler, die nach einer Zeit frei werden. Du kannst sie auch ausschalten.' },
-  { target: 'q-🚌', title: 'Fortbewegung', text: 'Dürfen die Spieler Bus, Tram, Velo oder Trottinett nutzen? Erlaubt oder verboten.' },
+  { target: 'summary', title: 'So spielt ihr', text: 'Hier steht in einfachen Sätzen, wie euer Spiel läuft. Alles ist passend eingestellt. Wer will, ändert es unter „Regeln anpassen“.' },
   { target: 'issues', title: 'Prüfung', text: 'Passt etwas nicht zusammen, steht es hier. Rot muss behoben werden, Gelb ist nur ein Hinweis.' },
   { target: 'create', title: 'Weiter zur Karte', text: 'Tippe hier. Danach zeichnest du das Spielfeld und setzt den Startpunkt. Erst dann bekommst du den Code für deine Freunde.' },
 ]);
@@ -62,6 +56,8 @@ export default function NewGamePage() {
   const [name, setName] = useState('');
   /** Erstellen in kurzen Schritten: 1 Name, 2 Personen, 3 Zeit, 4 So spielt ihr, 5 Karte (eigene Seite). */
   const [step, setStep] = useState(1);
+  /** Zeit selbst gewählt? Sonst schlägt Schritt 3 die passende Zeit vor (30 min pro Spieler). */
+  const timeTouched = useRef(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [presetId, setPresetId] = useState('stadtabend_3h');
   const [baseline, setBaseline] = useState(() => presetConfig('stadtabend_3h'));
@@ -220,7 +216,11 @@ export default function NewGamePage() {
   const recAll = Object.keys(recs).length;
   const errors = result.issues.filter((i) => i.level === 'error').length;
   const c = result.config;
-  const go = (n: number) => { setStep(n); window.scrollTo(0, 0); };
+  const go = (n: number) => {
+    if (n === 3 && step === 2 && !timeTouched.current && !origin) setDuration(recDuration(config.roles.players_max));
+    setStep(n);
+    window.scrollTo(0, 0);
+  };
   const back = () => (step > 1 ? go(step - 1) : navigate('/'));
   /** Die Regeln in einfachen Sätzen (Schritt 3). */
   const joker = c.joker.enabled ? c.joker.types.length : 0;
@@ -259,12 +259,14 @@ export default function NewGamePage() {
         {step === 2 && (
           <div className="wiz">
             <h2 className="wiz-q">{t('Wie viele seid ihr?')}</h2>
-            <p className="wiz-s">{t('Spieler verstecken sich, Hunter jagen sie. Kommen mehr oder weniger, kannst du es später noch ändern.')}</p>
+            <p className="wiz-s">{t('Spieler verstecken sich, Hunter jagen sie.')}</p>
             <div className="wiz-opts" data-guide="people">
+              <Counter icon="👥" label={t('Zusammen')} sub={t('alle, die mitspielen')} value={c.roles.players_max + c.roles.hunters_max} min={2} max={150}
+                onChange={(v) => { const r = recSplit(v); setPeople(r.players, r.hunters); }} />
               <Counter icon="🏃" label={t('Spieler')} sub={t('verstecken sich')} value={c.roles.players_max} min={1} max={100} onChange={(v) => setPeople(v, c.roles.hunters_max)} />
               <Counter icon="🎯" label={t('Hunter')} sub={t('jagen als Team')} value={c.roles.hunters_max} min={1} max={50} onChange={(v) => setPeople(c.roles.players_max, v)} />
             </div>
-            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Meist passt etwa 1 Hunter auf 2 Spieler. Zusammen {0} Personen.', { 0: c.roles.players_max + c.roles.hunters_max })}</p>
+            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Bei „Zusammen“ teilt die App passend auf: bei wenigen Leuten mehr Hunter, ab 6 etwa halb-halb. Spieler und Hunter kannst du danach noch einzeln ändern.')}</p>
             <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
           </div>
         )}
@@ -276,20 +278,21 @@ export default function NewGamePage() {
             <div data-guide="time">
               <div className="time-chips">
                 {QUICK_TIMES.map((m) => (
-                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => setDuration(m)}>
-                    {m === 1440 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
+                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => { timeTouched.current = true; setDuration(m); }}>
+                    {m === 1440 || m < 60 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
                   </button>
                 ))}
               </div>
               <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) && !origin ? ' on' : ''}`}>
                 <span className="spacer"><span className="t">{t('Andere Zeit')}</span><span className="s">{t('Mit − und + selbst einstellen')}</span></span>
                 <span className="own-dur">
-                  <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => setDuration(stepDuration(c.game.duration_minutes, -1))}><Icon name="minus" size={20} /></button>
+                  <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, -1)); }}><Icon name="minus" size={20} /></button>
                   <strong>{formatMinutes(c.game.duration_minutes)}</strong>
-                  <button type="button" className="iconbtn" aria-label={t('Länger')} disabled={c.game.duration_minutes >= 20160} onClick={() => setDuration(stepDuration(c.game.duration_minutes, 1))}><Icon name="plus" size={20} /></button>
+                  <button type="button" className="iconbtn" aria-label={t('Länger')} disabled={c.game.duration_minutes >= 20160} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, 1)); }}><Icon name="plus" size={20} /></button>
                 </span>
               </div>
             </div>
+            <p className="muted small" style={{ margin: '10px 4px 0' }}>{t('Für {0} Spieler passen etwa {1} (30 min pro Spieler). Mehr Hunter machen das Spielfeld grösser, nicht das Spiel länger.', { 0: c.roles.players_max, 1: formatMinutes(recDuration(c.roles.players_max)) })}</p>
             {(templates.length > 0 || origin) && (
               <>
                 <div className="section-title" style={{ marginTop: 18 }}>{t('Oder wie gespeichert')}</div>
@@ -339,7 +342,7 @@ export default function NewGamePage() {
           <div className="wiz">
             <h2 className="wiz-q">{t('So spielt ihr')}</h2>
             <p className="wiz-s">{t('Alles ist schon eingestellt. Du musst nichts ändern.')}</p>
-            <div className="wiz-sum">
+            <div className="wiz-sum" data-guide="summary">
               {lines.map(([ic, col, txt], k) => (
                 <div key={k}><span className="k" style={{ background: `${col}22`, color: col }}><Icon name={ic as never} size={18} /></span><span>{txt}</span></div>
               ))}
