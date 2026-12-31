@@ -786,7 +786,6 @@ details.acc > .body > .rec:first-child { margin-top: 0; }
 .cl-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; background: none; border: 0; border-radius: 0; text-align: left; color: inherit; min-height: 64px; font-weight: 400; }
 .cl-mark { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--surface-3); color: var(--muted); font-weight: 800; font-size: 13px; }
 .cl-item.done .cl-mark { background: rgba(52,211,153,.16); color: var(--green); }
-.cl-item.open .cl-mark { background: var(--grad); color: #fff; }
 .cl-title { display: block; font-weight: 700; font-size: 16px; }
 .cl-sub { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cl-chev { color: var(--muted); transition: transform .15s; flex-shrink: 0; }
@@ -1004,3 +1003,7 @@ body:has(.play-full) { overflow: hidden; overscroll-behavior: none; }
 .map-fill button.map-chip.primary-chip, .map-fill button.map-chip.blitz { background: var(--grad); color: #fff; border-color: transparent; }
 .map-fill button.map-chip:disabled { opacity: .5; }
 .hud-row .map-chip { white-space: nowrap; }
+
+/* Karten-Checkliste: grüner Haken wenn gültig, rotes Kreuz nur bei Fehler */
+.cl-mark.bad { background: rgba(248,81,73,.16); color: var(--red, #f85149); }
+.size-flash { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; background: rgba(10,12,16,.82); color: #fff; font-weight: 800; font-size: 18px; padding: 6px 14px; border-radius: 999px; pointer-events: none; }

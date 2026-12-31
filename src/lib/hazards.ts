@@ -74,13 +74,20 @@ export async function suggestHazards(field: Area, fetcher: typeof fetch = fetch)
   if (!res.ok) throw new Error(`Overpass ${res.status}`);
   const json = (await res.json()) as { elements: OsmElement[] };
   // Durchgänge (Unterführungen, Brücken, Stege) als Flächen, die aus den Gefahrenzonen ausgeschnitten werden.
-  const gaps: Area[] = [];
+  // Schnell: jede Gefahr nur mit den Durchgängen in ihrer Nähe verrechnen (nicht mit allen zusammen),
+  // und zwischendurch die App weiterlaufen lassen, damit das Handy nicht hängt.
+  const [fw, fs, fe, fn] = bbox(field);
+  const gaps: { shape: Area; box: number[] }[] = [];
   for (const el of json.elements) {
     if (!el.geometry || el.geometry.length < 2 || !el.tags || !isCrossing(el.tags)) continue;
     const coords: Position[] = el.geometry.map((g) => [g.lon, g.lat]);
-    gaps.push(bandFromLine(coords, 16));
+    const shape = bandFromLine(coords, 16);
+    const box = bbox(shape);
+    if (box[0] > fe || box[2] < fw || box[1] > fn || box[3] < fs) continue;
+    gaps.push({ shape, box });
   }
-  const gapArea = gaps.length ? (union(featureCollection(gaps)) as Area | null) ?? (buffer(gaps[0], 0) as Area) : null;
+  const near = (b: number[]) => gaps.filter((g) => !(g.box[0] > b[2] || g.box[2] < b[0] || g.box[1] > b[3] || g.box[3] < b[1])).map((g) => g.shape);
+  const pause = () => new Promise((r) => setTimeout(r, 0));
   const out: HazardSuggestion[] = [];
   // Gleiche Strecken (z. B. Gleis-Paare) zusammenfassen: pro Name und Typ ein Vorschlag.
   const byName = new Map<string, HazardSuggestion>();
@@ -96,7 +103,10 @@ export async function suggestHazards(field: Area, fetcher: typeof fetch = fetch)
     if (!c.width && c.type === 'gewaesser' && area(shape) < MIN_WATER_M2) continue;
     let clipped = clipTo(shape, field);
     if (!clipped) continue;
-    if (gapArea) {
+    const local = near(bbox(clipped));
+    if (local.length) {
+      await pause();
+      const gapArea = local.length === 1 ? local[0] : ((union(featureCollection(local)) as Area | null) ?? (buffer(local[0], 0) as Area));
       const cut = difference(featureCollection([clipped, gapArea])) as Area | null;
       if (!cut) continue;
       clipped = cut;
@@ -104,6 +114,7 @@ export async function suggestHazards(field: Area, fetcher: typeof fetch = fetch)
     const k = `${c.type}:${c.label}`;
     const prev = byName.get(k);
     if (prev && c.width) {
+      await pause();
       const u = union(featureCollection([prev.shape, clipped])) as Area | null;
       if (u) prev.shape = u;
       continue;
