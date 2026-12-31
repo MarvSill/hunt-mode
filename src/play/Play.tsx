@@ -82,6 +82,21 @@ function silentFor(role: string | undefined, kind: string) {
   return role === 'spieler' && SILENT_FOR_PLAYERS.includes(kind);
 }
 
+/**
+ * Weniger ist mehr: alle Meldungen stehen im Verlauf (Einstellungen → Meldungen). Als Hinweis in der App erscheint nur,
+ * was man sonst nicht sieht (Notfall, neue Chat-Nachricht ausserhalb des Chats). Als Handy-Benachrichtigung (App im
+ * Hintergrund) nur, was man sofort wissen muss. Spielende, neue Joker, Zonen usw. sieht man in der App ohnehin.
+ */
+const TOAST_KINDS = new Set(['emergency', 'emergency_end', 'chat']);
+const PUSH_KINDS: Record<string, Set<string>> = {
+  // Spieler: bei jedem Ping und jeder Blitzjagd klingelt das Handy (Regel), dazu Fang bestätigen, Spielfeld verlassen, Fluchtpunkt.
+  spieler: new Set(['emergency', 'emergency_end', 'chat', 'catch_decide', 'ping', 'ping_self', 'speedhunt_start', 'speedhunt_query', 'speedhunt_self',
+    'speedhunt_target', 'outside', 'outside_warning', 'danger_warning', 'danger_live', 'exit_reveal', 'exit_open', 'hunt_begin', 'pause', 'resume']),
+  hunter: new Set(['emergency', 'emergency_end', 'chat', 'ping', 'hunt_begin', 'catch_rejected', 'pause', 'resume']),
+  zuschauer: new Set(['emergency', 'emergency_end']),
+};
+const pushFor = (role: string | undefined, kind: string) => !!PUSH_KINDS[role ?? 'zuschauer']?.has(kind);
+
 /** Farbe des Punkts im Meldungs-Verlauf, je nach Art. */
 function noteColor(n: Notification): string {
   const k = n.kind;
@@ -137,7 +152,6 @@ export default function PlayPage() {
   const [notifPerm, setNotifPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   const mapVersion = useRef<number | null>(null);
   const [sosAsk, setSosAsk] = useState(false);
-  const [seenNotes, setSeenNotes] = useState(0);
   // Weggewischte Meldungen (nur auf diesem Gerät, je Spiel).
   const [hiddenNotes, setHiddenNotesState] = useState<Set<number>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem(`hm-notes-hidden-${id}`) ?? '[]') as number[]); } catch { return new Set(); }
@@ -150,6 +164,8 @@ export default function PlayPage() {
   const [seenChats, setSeenChats] = useState<number | null>(null);
 
   const roleRef = useRef<string | undefined>(undefined);
+  const tabRef = useRef<string>(tab);
+  tabRef.current = tab;
   const lastAlarm = useRef(0);
   useEffect(() => {
     // Browser spielen Töne erst nach einer Berührung der Seite ab. Bei jeder Berührung und beim Zurückkommen in die
@@ -164,10 +180,10 @@ export default function PlayPage() {
   }, []);
 
   const onNew = useCallback((list: Notification[]) => {
-    const shown = list.filter((n) => !silentFor(roleRef.current, n.kind));
-    setToasts((t) => [...[...shown].reverse(), ...t].slice(0, 4));
-    const crit = list.some((n) => n.priority === 'kritisch');
-    const high = list.some((n) => n.priority !== 'normal');
+    const shown = list.filter((n) => TOAST_KINDS.has(n.kind) && !(n.kind === 'chat' && tabRef.current === 'chat'));
+    if (shown.length) setToasts((t) => [...[...shown].reverse(), ...t].slice(0, 4));
+    const crit = shown.some((n) => n.priority === 'kritisch');
+    const high = shown.some((n) => n.priority !== 'normal');
     // Spieler: bei jedem Ping und jeder Blitzjagd klingeln (höchstens alle 3 s, falls mehrere gleichzeitig kommen).
     // Notfall: bei allen klingeln, egal welche Rolle.
     const sos = list.some((n) => n.kind === 'emergency');
@@ -187,14 +203,13 @@ export default function PlayPage() {
     if (isNative) {
       const hidden = document.visibilityState !== 'visible';
       // Stille Meldungen nur, wenn sonst nichts klingelt (damit das Handy im Hintergrund trotzdem alarmiert).
-      const loud = list.filter((n) => !silentFor(roleRef.current, n.kind));
-      const send = loud.length ? loud : list.slice(0, 1);
+      const send = list.filter((n) => pushFor(roleRef.current, n.kind));
       if (hidden) for (const n of send) void nativeNotify(n.id, n.title, n.body, `/spiel/${idRef.current}/live${n.kind === 'chat' ? '?tab=chat' : ''}`);
     }
     // Web-App im Hintergrund: Systembenachrichtigung über den Service Worker (solange die App offen ist).
     else if (document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       void navigator.serviceWorker?.getRegistration().then((reg) => {
-        for (const n of list) {
+        for (const n of list.filter((x) => pushFor(roleRef.current, x.kind))) {
           const kind = alarmKindOf([n.kind]);
           const opts = { body: n.body, tag: `hm-${n.id}`, icon: `${import.meta.env.BASE_URL}icon.svg`, requireInteraction: n.priority === 'kritisch' || !!kind, vibrate: kind ? VIBRATION[kind] : undefined };
           if (reg) void reg.showNotification(n.title, opts);
@@ -202,7 +217,7 @@ export default function PlayPage() {
         }
       });
     }
-    for (const n of list) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), n.priority === 'kritisch' ? 8000 : 4000);
+    for (const n of shown) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), n.priority === 'kritisch' ? 8000 : 4000);
   }, []);
 
   const { state: s, error, reload, offsetMs } = useGameState(id, onNew);
@@ -407,13 +422,11 @@ export default function PlayPage() {
   };
   const roleLabel = role === 'spieler' ? t('Spieler') : role === 'zuschauer' ? t('Zuschauer') : t('Hunter');
   const canSos = !ended && role !== 'zuschauer' && s.me.state !== 'notfall';
-  const unseen = tab === 'mehr' ? 0 : s.notifications.length - seenNotes;
   const chats = s.notifications.filter((n) => n.kind === 'chat').length;
   const unseenChat = tab === 'chat' || seenChats === null ? 0 : chats - seenChats;
   function openTab(next: Tab) {
     setTab(next);
     setSubPage(null);
-    if (next === 'mehr' && s) setSeenNotes(s.notifications.length);
     if (next === 'chat' && s) setSeenChats(s.notifications.filter((n) => n.kind === 'chat').length);
   }
 
@@ -514,7 +527,6 @@ export default function PlayPage() {
             {TABS.filter(([id]) => id !== 'aktionen' || role === 'zuschauer').map(([id, label, icon]) => (
               <button key={id} className={tab === id ? 'active' : ''} onClick={() => openTab(id)}>
                 <Icon name={icon} />{id === 'aktionen' && role === 'zuschauer' ? t('Übersicht') : label}
-                {id === 'mehr' && unseen > 0 && <span className="pip" aria-label={t('{0} neu', { 0: unseen })} />}
                 {id === 'chat' && unseenChat > 0 && <span className="pip" aria-label={t('{0} neu', { 0: unseenChat })} />}
               </button>
             ))}
