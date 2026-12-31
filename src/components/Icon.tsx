@@ -22,6 +22,7 @@ const PATHS: Record<string, string> = {
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12v.01',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  block: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M5.6 5.6l12.8 12.8',
   sos: 'M12 3 2 20h20L12 3M12 10v4M12 17v.01',
   play: 'M7 4v16l13-8L7 4',
   x: 'M6 6l12 12M18 6 6 18',

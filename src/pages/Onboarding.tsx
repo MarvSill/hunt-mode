@@ -136,7 +136,7 @@ export default function OnboardingPage() {
         <label className="check box">
           <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError(null); }} />
           <span>
-            {t('Ich akzeptiere die Nutzungsbedingungen und den')} <Link to="/datenschutz" onClick={() => setDraft(form, 'scroll', window.scrollY)}>{t('Datenschutz')}</Link>{t('. Mein Standort wird nur während laufender Spiele erfasst und 30 Tage nach Spielende automatisch gelöscht, ausser ein Spiel wird für immer behalten. Teilnahme auf eigenes Risiko; Gesetze und Verkehrsregeln gelten immer.')}
+            {t('Ich akzeptiere die')} <Link to="/nutzungsbedingungen" onClick={() => setDraft(form, 'scroll', window.scrollY)}>{t('Nutzungsbedingungen')}</Link> {t('und den')} <Link to="/datenschutz" onClick={() => setDraft(form, 'scroll', window.scrollY)}>{t('Datenschutz')}</Link>{t('. Mein Standort wird nur während laufender Spiele erfasst und 30 Tage nach Spielende automatisch gelöscht, ausser ein Spiel wird für immer behalten. Teilnahme auf eigenes Risiko; Gesetze und Verkehrsregeln gelten immer.')}
           </span>
         </label>
 

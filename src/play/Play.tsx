@@ -202,8 +202,11 @@ export default function PlayPage() {
   const now = useNow(offsetMs);
   const role = s?.me.role;
   roleRef.current = role;
-  const tracking = !!s && role !== 'zuschauer' && !['beendet', 'archiviert'].includes(s.game.status)
+  // Handy-App: vor der ersten Standort-Abfrage ein deutlicher Hinweis, wofür der Standort (auch im Hintergrund) gebraucht wird (Pflicht bei Google Play).
+  const [bgOk, setBgOk] = useState(() => !isNative || (() => { try { return localStorage.getItem('hm-bg-consent') === '1'; } catch { return true; } })());
+  const wantsTracking = !!s && role !== 'zuschauer' && !['beendet', 'archiviert'].includes(s.game.status)
     && !(role === 'spieler' && ['gefangen', 'disqualifiziert', 'aufgegeben', 'verloren'].includes(s.me.state) && !s.game.config.catch.track_after_catch);
+  const tracking = wantsTracking && bgOk;
   const [kick, setKick] = useState(0);
   const [pingCount, setPingCountState] = useState(loadPingCount);
   const [pingCustom, setPingCustom] = useState(() => ![0, 1, 3].includes(loadPingCount()));
@@ -406,6 +409,9 @@ export default function PlayPage() {
 
   return (
     <div className="app wide play">
+      {wantsTracking && !bgOk && (
+        <BackgroundDisclosure onOk={() => { try { localStorage.setItem('hm-bg-consent', '1'); } catch { /* egal */ } setBgOk(true); }} onLeave={() => navigate('/')} />
+      )}
       <div className="topbar play-top">
         <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={() => goBackRef.current()}><Icon name="back" size={20} /></button>
         <div className="play-who" data-guide="me">
@@ -765,6 +771,27 @@ export default function PlayPage() {
 
         </>
       )}
+    </div>
+  );
+}
+
+/** Deutlicher Hinweis vor der Standort-Erlaubnis in der Handy-App (Google Play verlangt ihn bei Standort im Hintergrund). */
+function BackgroundDisclosure({ onOk, onLeave }: { onOk: () => void; onLeave: () => void }) {
+  return (
+    <div className="sheet-bg" style={{ alignItems: 'center', padding: 16 }}>
+      <div className="card stack" role="dialog" aria-modal="true" style={{ maxWidth: 460, width: '100%', background: 'var(--surface)' }}>
+        <strong style={{ fontSize: 20 }}>📍 {t('Standort im Spiel')}</strong>
+        <span>{t('Hunt Mode erfasst deinen Standort während eines laufenden Spiels, auch wenn die App geschlossen oder der Bildschirm gesperrt ist.')}</span>
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          <li>{t('Wofür: Pings, Blitzjagden, Fangen, Spielfeld-Grenzen, SOS und die Wiederholung nach dem Spiel.')}</li>
+          <li>{t('Wer ihn sieht: nur die Mitspielenden, so wie es die Spielregeln vorsehen.')}</li>
+          <li>{t('Wann: nur während eines laufenden Spiels. Danach hört es sofort auf. Das Handy zeigt dabei immer eine Benachrichtigung.')}</li>
+          <li>{t('Die Wege werden 30 Tage nach Spielende gelöscht.')}</li>
+        </ul>
+        <span className="small muted">{t('Gleich fragt das Handy nach der Erlaubnis. Wähle „Immer erlauben“ bzw. „Beim Verwenden der App“ und danach „Immer“, damit das Spiel bei gesperrtem Bildschirm weiterläuft.')}</span>
+        <button type="button" className="primary" onClick={onOk}>{t('Verstanden, weiter')}</button>
+        <button type="button" className="ghost" onClick={onLeave}>{t('Nicht jetzt')}</button>
+      </div>
     </div>
   );
 }

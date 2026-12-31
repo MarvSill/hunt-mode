@@ -881,3 +881,4 @@ details.acc > .body > .rec:first-child { margin-top: 0; }
 .lrow .row-act:active { transform: scale(.94); }
 .lrow .row-act.del { color: #f2737a; background: rgba(229,51,61,.12); }
 .lrow .row-act + .row-act { margin-left: -6px; }
+.chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
