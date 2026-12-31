@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../lib/engine';
 import { errorText } from '../lib/supabase';
 import { t } from '../i18n';
@@ -11,6 +11,8 @@ export default function DeviceCheck({ gameId, minBattery }: { gameId: string; mi
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Prüft selbst beim Öffnen der Lobby; sichtbar ist der Check nur, wenn etwas nicht stimmt.
+  useEffect(() => { void run(); }, [gameId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function run() {
     setBusy(true);
@@ -57,30 +59,23 @@ export default function DeviceCheck({ gameId, minBattery }: { gameId: string; mi
     setBusy(false);
   }
 
-  const ok = (b: boolean) => (b ? '✓' : '✗');
   const allOk = !!res && res.gps && (res.battery == null || res.battery >= minBattery) && res.notifications === 'granted'
     && (res.clock_ms == null || Math.abs(res.clock_ms) < 30000);
+  if (!res || (allOk && !err)) return null;
+  const items = [
+    !res.gps && <li key="g">✗ {t('Standort')} {isNative ? t('nicht erlaubt: bitte in den Einstellungen des Handys freigeben') : t('nicht erlaubt: bitte im Browser freigeben')}</li>,
+    res.battery != null && res.battery < minBattery && <li key="b">✗ {t('Akku')} {res.battery} %{t(' (mind. {0} % nötig)', { 0: minBattery })}</li>,
+    res.notifications !== 'granted' && <li key="n">✗ {t('Benachrichtigungen:')} {res.notifications === 'denied' ? (isNative ? t('blockiert: bitte in den Einstellungen des Handys für Hunt Mode erlauben') : t('blockiert')) : res.notifications}</li>,
+    res.clock_ms != null && Math.abs(res.clock_ms) >= 30000 && <li key="c">✗ {t('Uhr')} {t('weicht {0} s ab', { 0: Math.round(res.clock_ms / 1000) })}</li>,
+  ].filter(Boolean);
   return (
-    <div className="card stack">
+    <div className="notice error stack" style={{ marginTop: 8 }}>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <span style={{ fontSize: 24 }} aria-hidden="true">{allOk ? '✅' : '📱'}</span>
-        <div className="spacer">
-          <strong>{t('Handy-Check')}</strong>
-          <div className="muted small">{allOk ? t('Alles bereit: Standort, Akku und Benachrichtigungen.') : res ? t('Bitte die rot markierten Punkte beheben.') : t('Prüft Standort, Akku und Benachrichtigungen.')}</div>
-        </div>
-        <button className={res ? 'small' : 'small primary'} onClick={run} disabled={busy}>{busy ? t('Prüfe …') : res ? t('Nochmals prüfen') : t('Gerät prüfen')}</button>
+        <strong className="spacer">📱 {t('Handy-Check')}</strong>
+        <button className="small" onClick={run} disabled={busy}>{busy ? t('Prüfe …') : t('Nochmals prüfen')}</button>
       </div>
-      {res && !allOk && (
-        <ul className="list small">
-          <li>{ok(res.gps)} {t('Standort')} {res.gps ? `(±${res.accuracy} m)` : isNative ? t('nicht erlaubt: bitte in den Einstellungen des Handys freigeben') : t('nicht erlaubt: bitte im Browser freigeben')}</li>
-          <li>{ok(res.battery == null || res.battery >= minBattery)} {t('Akku')} {res.battery != null ? `${res.battery} %` : t('unbekannt')}{res.battery != null && res.battery < minBattery && t(' (mind. {0} % nötig)', { 0: minBattery })}</li>
-          <li>{ok(res.notifications === 'granted')} {t('Benachrichtigungen:')} {res.notifications === 'granted' ? t('erlaubt') : res.notifications === 'denied' ? (isNative ? t('blockiert: bitte in den Einstellungen des Handys für Hunt Mode erlauben') : t('blockiert')) : res.notifications}</li>
-          <li>{ok(res.wakeLock)} {isNative ? t('Läuft auch bei gesperrtem Bildschirm') : t('Bildschirm bleibt an')}</li>
-          {res.clock_ms != null && <li>{ok(Math.abs(res.clock_ms) < 30000)} {t('Uhr')} {Math.abs(res.clock_ms) < 30000 ? t('stimmt') : t('weicht {0} s ab', { 0: Math.round(res.clock_ms / 1000) })}</li>}
-        </ul>
-      )}
-      {err && <div className="notice error">{err}</div>}
-      <div className="muted tiny">{isNative ? t('Der Standort wird auch im Hintergrund und bei gesperrtem Bildschirm geteilt. Erlaube den Standort auf „Immer“.') : t('Während des Spiels die App offen lassen: der Standort wird nur gesendet, solange die App sichtbar ist.')}</div>
+      {items.length > 0 && <ul className="list small">{items}</ul>}
+      {err && <div>{err}</div>}
     </div>
   );
 }

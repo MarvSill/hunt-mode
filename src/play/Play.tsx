@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import Icon, { type IconName } from '../components/Icon';
 import MapView, { type Marker } from '../components/MapView';
@@ -15,17 +15,18 @@ import Chat from './Chat';
 import EmergencyBox from './EmergencyBox';
 import { colorFor, Confirm, nameOf, tagOf } from './common';
 import { CallButtons } from './EmergencyBox';
-import HunterPanel, { ClaimSheet } from './HunterPanel';
-import PlayerPanel, { activeJokers, CatchAsk, JokerBox, jokerIcon, PlayerAlerts, PlayerMore } from './PlayerPanel';
+import { ClaimSheet } from './HunterPanel';
+import { activeJokers, CatchAsk, JokerBox, jokerIcon, PlayerAlerts, PlayerMore } from './PlayerPanel';
 import Result from './Result';
 import { t, lazy } from '../i18n';
 import { isNative, nativeNotify, openAppSettings } from '../lib/native';
 import NumberField from '../components/NumberField';
+import MapStylePicker from '../components/MapStylePicker';
 import { SpeedhuntButtons, SpeedhuntDialog } from './SpeedhuntMap';
 import Loader from '../components/Loader';
 import Swipe from '../components/Swipe';
 import SafetyNotice from './SafetyNotice';
-import SpectatorPanel, { SpectatorLegend, speedText } from './SpectatorPanel';
+import SpectatorPanel, { speedText } from './SpectatorPanel';
 import HunterDraw from './HunterDraw';
 import Guide, { type GuideStep } from '../components/Guide';
 import { setMapSettings, useMapSettings } from '../lib/mapStyle';
@@ -48,7 +49,7 @@ function loadPingCount(): number {
 const RING_LAST = '#ffd60a';
 const RING_BLITZ = '#ff3b30';
 
-// Leiste unten: Karte · Aktionen · Chat · Mehr (Meldungen, Alarm, Status, Regeln, Spiel steuern).
+// Leiste unten: Karte · Chat · Mehr (Meldungen, Alarm, Status, Regeln, Spiel steuern). Zuschauer zusätzlich: Übersicht.
 type Tab = 'karte' | 'aktionen' | 'chat' | 'mehr';
 const TABS: [Tab, string, IconName][] = lazy([['karte', 'Karte', 'map'], ['aktionen', 'Aktionen', 'bolt'], ['chat', 'Chat', 'chat'], ['mehr', 'Mehr', 'more']]);
 
@@ -97,7 +98,7 @@ const TIPS_PLAYER: GuideStep[] = lazy([
   { target: 'me', title: 'Das bist du', text: 'Dein Buchstabe. So heissen deine Pings auf der Karte (A1, A2 …).' },
   { target: 'ping', title: 'Nächster Ping', text: 'Dann sehen die Hunter, wo du gerade bist. Nur diesen Moment, nicht live. Dein Handy klingelt.' },
   { target: 'map', title: 'Karte', text: 'Mit ⛶ oben rechts wird sie gross. Dort hast du auch deine Joker.' },
-  { target: 'tabs', title: 'Unten', text: 'Aktionen: Joker und Regeln. Chat: mit den Huntern. Mehr: Meldungen, Alarm.' },
+  { target: 'tabs', title: 'Unten', text: 'Chat: mit den Huntern. Mehr: Meldungen, Alarm, Regeln.' },
   { target: 'sos', title: 'SOS', text: 'Nur im echten Notfall. Das Spiel stoppt und alle kommen helfen.' },
 ]);
 
@@ -106,14 +107,21 @@ const TIPS_HUNTER: GuideStep[] = lazy([
   { target: 'me', title: 'Das bist du', text: 'Dein Zeichen im Hunter-Team.' },
   { target: 'map', title: 'Pings', text: 'Die farbigen Punkte sind die Pings der Spieler (A1, A2 …). Gelb umrandet = der neueste. Mit ⛶ wird die Karte gross.' },
   { target: 'ping', title: 'Nächster Ping', text: 'Dann kommt der nächste Standort der Spieler.' },
-  { target: 'tabs', title: 'Unten', text: 'Aktionen: Fang melden. Chat: mit jedem Spieler und dem Hunter-Team. Mehr: Meldungen, Alarm.' },
+  { target: 'tabs', title: 'Unten', text: 'Chat: mit jedem Spieler und dem Hunter-Team. Mehr: Meldungen, Alarm, Regeln.' },
   { target: 'sos', title: 'SOS', text: 'Nur im echten Notfall. Das Spiel stoppt und alle kommen helfen.' },
 ]);
 
 export default function PlayPage() {
   const { id } = useParams<{ id: string }>();
   const [toasts, setToasts] = useState<Notification[]>([]);
-  const [tab, setTab] = useState<Tab>('karte');
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (params.get('tab') === 'chat' ? 'chat' : 'karte'));
+  const idRef = useRef(id);
+  idRef.current = id;
+  // Tipp auf eine Benachrichtigung (?tab=chat): den Reiter öffnen.
+  useEffect(() => {
+    if (params.get('tab') === 'chat') { setTab('chat'); setParams({}, { replace: true }); }
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
   const [chatOpen, setChatOpen] = useState<string | null>(null);
   const goBackRef = useRef<() => void>(() => undefined);
   // Android: Zurück-Taste des Handys wie der Pfeil oben (sonst verlässt man das Spiel aus Versehen).
@@ -173,17 +181,14 @@ export default function PlayPage() {
       vibrate(crit ? [300, 100, 300, 100, 300] : [200]);
       beep(crit);
     }
-    // Echte App: wichtige Meldungen immer auch als Benachrichtigung des Handys (Ton und Vibration kommen vom Handy,
-    // das klappt auch, wenn der Ton der Seite gesperrt ist). Im Hintergrund jede Meldung.
+    // Echte App: Benachrichtigung des Handys nur, wenn die App nicht offen ist (sonst kommt die Meldung nur in der App,
+    // nicht doppelt). Ein Tipp darauf öffnet das Spiel, bei Nachrichten direkt den Chat.
     if (isNative) {
       const hidden = document.visibilityState !== 'visible';
       // Stille Meldungen nur, wenn sonst nichts klingelt (damit das Handy im Hintergrund trotzdem alarmiert).
       const loud = list.filter((n) => !silentFor(roleRef.current, n.kind));
       const send = loud.length ? loud : list.slice(0, 1);
-      for (const n of send) {
-        const important = n.priority !== 'normal' || n.kind === 'chat' || (player && !!alarmKindOf([n.kind]));
-        if (hidden || important) void nativeNotify(n.id, n.title, n.body);
-      }
+      if (hidden) for (const n of send) void nativeNotify(n.id, n.title, n.body, `/spiel/${idRef.current}/live${n.kind === 'chat' ? '?tab=chat' : ''}`);
     }
     // Web-App im Hintergrund: Systembenachrichtigung über den Service Worker (solange die App offen ist).
     else if (document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -222,12 +227,11 @@ export default function PlayPage() {
     try { localStorage.setItem('hm-pings-andere', v ? 'aus' : 'an'); } catch { /* nur für diese Sitzung */ }
   };
   const [blitzOpen, setBlitzOpen] = useState(false);
-  const [fullMap, setFullMap] = useState(false);
   const [sheet, setSheet] = useState<null | 'joker' | 'fangen' | 'anzeige'>(null);
   // Erstes Spiel in dieser Rolle: kurze Hinweise direkt auf der Karte (danach nie wieder).
   const [tipsDone, setTipsDone] = useState<Record<string, boolean>>({});
   const tipKey = `hm-tips-${s?.me.role ?? ''}`;
-  const tips = !!s && (s.me.role === 'spieler' || s.me.role === 'hunter') && tab === 'karte' && !fullMap
+  const tips = !!s && (s.me.role === 'spieler' || s.me.role === 'hunter') && tab === 'karte'
     // Erst nach dem Sicherheitshinweis und wenn das Spiel wirklich läuft (nicht während "Warten auf alle").
     && ['vorsprung', 'laeuft', 'finale'].includes(s.game.status) && s.me.safety_ok && !s.game.paused && !tipsDone[tipKey] && (() => { try { return !localStorage.getItem(tipKey); } catch { return false; } })();
   const closeTips = () => { setTipsDone((d) => ({ ...d, [tipKey]: true })); try { localStorage.setItem(tipKey, '1'); } catch { /* egal */ } };
@@ -376,7 +380,6 @@ export default function PlayPage() {
 
   const g = s.game;
   const ended = ['beendet', 'archiviert'].includes(g.status);
-  const players = s.participants.filter((p) => p.role === 'spieler');
   const live = ['vorsprung', 'laeuft', 'finale'].includes(g.status);
   // Fluchtpunkt öffnet mit dem Ende der Spielzeit; danach läuft das Spiel bis alle da sind, höchstens bis deadline_at.
   const exitOpenAt = g.ends_at ? new Date(g.ends_at).getTime() : null;
@@ -395,7 +398,8 @@ export default function PlayPage() {
     if (blitzOpen) return setBlitzOpen(false);
     if (tab === 'chat' && chatOpen && role === 'hunter') return setChatOpen(null);
     if (tab !== 'karte') return openTab('karte');
-    navigate('/');
+    // Im laufenden Spiel nicht hinaus (kein Zurück), nur aus dem Ergebnis.
+    if (ended) navigate('/');
   };
   const roleLabel = role === 'spieler' ? t('Spieler') : role === 'zuschauer' ? t('Zuschauer') : t('Hunter');
   const canSos = !ended && role !== 'zuschauer' && s.me.state !== 'notfall';
@@ -408,11 +412,48 @@ export default function PlayPage() {
     if (next === 'chat' && s) setSeenChats(s.notifications.filter((n) => n.kind === 'chat').length);
   }
 
+  // Meldungen (Pause, GPS, Notfall …): im Spiel oben auf der Karte, sonst über dem Inhalt.
+  const banners = (
+    <>
+      {g.paused && g.pause_kind === 'host' && (
+        <div className="notice pulse" role="alert" style={{ marginBottom: 8 }}>
+          <strong>{t('Spiel pausiert.')}</strong> {g.pause_reason && g.pause_reason !== 'Pause' ? `${g.pause_reason}. ` : ''}{t('Die Zeit steht still. Sobald der Host fortsetzt, geht es genau dort weiter.')}
+        </div>
+      )}
+      {g.paused && (g.pause_kind === 'notfall' || !g.pause_kind) && (
+        <div className="notice error pulse" role="alert" style={{ marginBottom: 8 }}>
+          <strong>{t('Spiel unterbrochen.')}</strong> {g.pause_reason ?? t('Notfall')}{t('. Geht zum Standort auf der Karte und helft. Sobald der Notfall beendet ist, geht das Spiel weiter.')}
+        </div>
+      )}
+      {tracking && tracker.status !== 'ok' && (
+        <div className="notice error" style={{ marginBottom: 8 }}>
+          {tracker.status === 'verweigert' && isNative ? (
+            <>{t('Standort ist blockiert. Erlaube den Standort für Hunt Mode auf „Immer“, sonst kannst du nicht mitspielen.')} <button className="small" onClick={openAppSettings}>{t('Einstellungen öffnen')}</button></>
+          ) : tracker.status === 'verweigert' ? t('Standort ist blockiert. Erlaube den Standort in den Browser-Einstellungen, sonst kannst du nicht mitspielen.')
+            : tracker.status === 'warte' ? t('Warte auf GPS …') : t('GPS-Problem: {0}', { 0: tracker.error ?? '' })}
+        </div>
+      )}
+      {tracking && tracker.sendError && (
+        <div className="notice error" style={{ marginBottom: 8 }}>{t('Standort wird nicht gesendet: {0}', { 0: tracker.sendError })}</div>
+      )}
+      {tracker.queued > 3 && <div className="notice" style={{ marginBottom: 8 }}>{t('Offline:')} {tracker.queued} {t('Standorte warten auf Verbindung.')}</div>}
+      {!ended && !isNative && notifPerm === 'default' && typeof Notification !== 'undefined' && (
+        <button className="small block" style={{ marginBottom: 8 }} onClick={() => void Notification.requestPermission().then(setNotifPerm)}>{t('Benachrichtigungen erlauben')}</button>
+      )}
+      {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 8 }} onClick={() => setMsg(null)}>{msg.text}</div>}
+
+      {!ended && <SafetyNotice s={s} act={act} />}
+      {!ended && <DeviceAlert tracker={tracker} tracking={tracking} />}
+      {!ended && <EmergencyBox s={s} act={act} showMap={() => setTab('karte')} />}
+    </>
+  );
+
   return (
-    <div className="app wide play">
+    <div className={`app wide play${!ended && tab === 'karte' ? ' play-full' : ''}`}>
       {wantsTracking && !bgOk && (
         <BackgroundDisclosure onOk={() => { try { localStorage.setItem('hm-bg-consent', '1'); } catch { /* egal */ } setBgOk(true); }} onLeave={() => navigate('/')} />
       )}
+      {ended && (
       <div className="topbar play-top">
         <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={() => goBackRef.current()}><Icon name="back" size={20} /></button>
         <div className="play-who" data-guide="me">
@@ -426,6 +467,7 @@ export default function PlayPage() {
         <div className={`play-time${g.paused ? ' paused' : ''}`}>{headline}</div>
         {canSos && <button className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
       </div>
+      )}
 
       {sosAsk && (
         <div className="overlay sheet" role="dialog" aria-label={t('Notfall melden')} onClick={() => setSosAsk(false)}>
@@ -458,42 +500,13 @@ export default function PlayPage() {
         ))}
       </div>
 
-      {g.paused && g.pause_kind === 'host' && (
-        <div className="notice pulse" role="alert" style={{ marginBottom: 8 }}>
-          <strong>{t('Spiel pausiert.')}</strong> {g.pause_reason && g.pause_reason !== 'Pause' ? `${g.pause_reason}. ` : ''}{t('Die Zeit steht still. Sobald der Host fortsetzt, geht es genau dort weiter.')}
-        </div>
-      )}
-      {g.paused && (g.pause_kind === 'notfall' || !g.pause_kind) && (
-        <div className="notice error pulse" role="alert" style={{ marginBottom: 8 }}>
-          <strong>{t('Spiel unterbrochen.')}</strong> {g.pause_reason ?? t('Notfall')}{t('. Geht zum Standort auf der Karte und helft. Sobald der Notfall beendet ist, geht das Spiel weiter.')}
-        </div>
-      )}
-      {tracking && tracker.status !== 'ok' && (
-        <div className="notice error" style={{ marginBottom: 8 }}>
-          {tracker.status === 'verweigert' && isNative ? (
-            <>{t('Standort ist blockiert. Erlaube den Standort für Hunt Mode auf „Immer“, sonst kannst du nicht mitspielen.')} <button className="small" onClick={openAppSettings}>{t('Einstellungen öffnen')}</button></>
-          ) : tracker.status === 'verweigert' ? t('Standort ist blockiert. Erlaube den Standort in den Browser-Einstellungen, sonst kannst du nicht mitspielen.')
-            : tracker.status === 'warte' ? t('Warte auf GPS …') : t('GPS-Problem: {0}', { 0: tracker.error ?? '' })}
-        </div>
-      )}
-      {tracking && tracker.sendError && (
-        <div className="notice error" style={{ marginBottom: 8 }}>{t('Standort wird nicht gesendet: {0}', { 0: tracker.sendError })}</div>
-      )}
-      {tracker.queued > 3 && <div className="notice" style={{ marginBottom: 8 }}>{t('Offline:')} {tracker.queued} {t('Standorte warten auf Verbindung.')}</div>}
-      {!ended && !isNative && notifPerm === 'default' && typeof Notification !== 'undefined' && (
-        <button className="small block" style={{ marginBottom: 8 }} onClick={() => void Notification.requestPermission().then(setNotifPerm)}>{t('Benachrichtigungen erlauben')}</button>
-      )}
-      {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 8 }} onClick={() => setMsg(null)}>{msg.text}</div>}
-
-      {!ended && <SafetyNotice s={s} act={act} />}
       {!ended && <CatchAsk s={s} act={act} now={now} />}
       {working && <div className="busy-bar" role="progressbar" aria-label={t('Wird ausgeführt …')} />}
-      {!ended && <DeviceAlert tracker={tracker} tracking={tracking} />}
+      {(ended || tab !== 'karte') && <div className="play-banners">{banners}</div>}
       {ended ? <Result s={s} zones={zones} /> : (
         <>
-          <EmergencyBox s={s} act={act} showMap={() => setTab('karte')} />
           <nav className="tabbar" data-guide="tabs">
-            {TABS.map(([id, label, icon]) => (
+            {TABS.filter(([id]) => id !== 'aktionen' || role === 'zuschauer').map(([id, label, icon]) => (
               <button key={id} className={tab === id ? 'active' : ''} onClick={() => openTab(id)}>
                 <Icon name={icon} />{id === 'aktionen' && role === 'zuschauer' ? t('Übersicht') : label}
                 {id === 'mehr' && unseen > 0 && <span className="pip" aria-label={t('{0} neu', { 0: unseen })} />}
@@ -501,125 +514,64 @@ export default function PlayPage() {
               </button>
             ))}
           </nav>
-          <div className="tab-panel" style={{ display: tab === 'karte' ? 'block' : 'none' }}>
+          <div className="play-map" style={{ display: tab === 'karte' ? 'block' : 'none' }}>
             {(() => {
-              // Was rund um die Karte gehört: kleine Karte = über und unter der Karte, grosse Karte = auf der Karte.
+              // Alles auf der Karte: oben wer man ist, Zeit, Ping, SOS und Meldungen; unten die Knöpfe.
               const next = role === 'spieler' ? s.me.next_ping_at : s.next_silent_ping_at;
               const showPing = !!next && !g.paused && g.status !== 'vorsprung' && !(role === 'spieler' && !['aktiv', 'ausserhalb'].includes(s.me.state));
               const blitzNow = s.speedhunts.filter((x) => x.status === 'laeuft');
               const blitzEnd = blitzNow.map((x) => x.deadline_at).filter((x): x is string => !!x).sort().pop();
-              const info = (
-                <>
-                  {fullMap && <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>}
-                  {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
-                  {role === 'spieler' && s.me.radar && (
-                    <span className={`map-chip${s.me.radar.near ? ' red pulse' : ' green'}`} role="status">
-                      <Icon name="radar" size={15} /> {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
-                      {' · '}{countdown(s.me.radar.ends_at, now)}
-                    </span>
-                  )}
-                  {role === 'spieler' && activeJokers(s).map((e) => (
-                    <span key={e.id} className="map-chip green" role="status"><Icon name={jokerIcon(e.type)} size={15} /> {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
-                  ))}
-                  {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
-                    <span className="map-chip yellow" title={t('Dann wird das Spielfeld kleiner (die neue Grenze ist gestrichelt).')}><Icon name="shrink" size={15} /> {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
-                  )}
-                  {blitzNow.length > 0 && <span className="map-chip red pulse"><Icon name="bolt" size={15} /> {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
-                  {role === 'zuschauer' && <span className="map-chip"><Icon name="eye" size={15} /> {t('Zuschauer · alles live')}</span>}
-                  {role === 'spieler' && s.me.state === 'ausserhalb' && <span className="map-chip red pulse">{t('Zurück ins Spielfeld!')}</span>}
-                </>
-              );
-              const pingPick = s.pings.some((p) => p.lat != null) && (
-                <span className="map-chip">
-                  <Icon name="pin" size={15} />
-                  <select aria-label={t('Pings auf der Karte')} value={pingCustom ? 'x' : String(pingCount)}
-                    onChange={(e) => {
-                      if (e.target.value === 'x') { setPingCustom(true); setPingCount(pingCount > 1 && pingCount !== 3 ? pingCount : 5); return; }
-                      setPingCustom(false);
-                      setPingCount(Number(e.target.value));
-                    }}>
-                    <option value="1">{t('Nur letzter Ping')}</option>
-                    <option value="3">{t('Letzte 3 Pings')}</option>
-                    <option value="0">{t('Alle Pings')}</option>
-                    <option value="x">{t('Eigene Anzahl …')}</option>
-                  </select>
-                  {pingCustom && <NumberField label={t('Pings je Spieler')} value={pingCount || 5} min={1} max={200} onChange={setPingCount} />}
-                </span>
-              );
-              const hasDanger = zones.some((z) => z.properties.kind === 'sperrzone');
-              const dangerBtn = hasDanger && (
-                <button type="button" className="map-chip" aria-pressed={mapSettings.dangerIcons !== false} onClick={() => setMapSettings({ dangerIcons: mapSettings.dangerIcons === false })}>
-                  <Icon name="warn" size={15} /> {mapSettings.dangerIcons === false ? t('Symbole: aus') : t('Symbole: an')}
-                </button>
-              );
-              const othersBtn = role === 'spieler' && s.pings.some((p) => p.participant_id !== s.me.id && p.lat != null) && (
-                <button type="button" className="map-chip" aria-pressed={!othersHidden} onClick={() => setOthersHidden(!othersHidden)}>
-                  <Icon name="users" size={15} /> {othersHidden ? t('Andere Spieler: aus') : t('Andere Spieler: an')}
-                </button>
-              );
               const playerActive = role === 'spieler' && ['aktiv', 'ausserhalb'].includes(s.me.state);
-              const jokerBtn = playerActive && g.config.joker.enabled && (
-                <button type="button" className="map-chip big primary-chip" onClick={() => setSheet('joker')}><Icon name="joker" size={18} /> {t('Joker')}{s.me.inventory.length > 0 ? ` (${s.me.inventory.length})` : ''}</button>
-              );
-              const catchBtn = role === 'hunter' && <button type="button" className="map-chip big primary-chip" onClick={() => setSheet('fangen')}><Icon name="hand" size={18} /> {t('Fangen')}</button>;
-              const actions = (
-                <>
-                  {role === 'hunter' && <SpeedhuntButtons s={s} now={now} act={act} onOpen={() => setBlitzOpen(true)} />}
-                  {fullMap && catchBtn}
-                  {fullMap && jokerBtn}
-                </>
-              );
-              const hasView = !!(pingPick || othersBtn || dangerBtn);
-              const viewBtn = hasView && <button type="button" className="map-chip big" onClick={() => setSheet('anzeige')}><Icon name="layers" size={18} /> {t('Anzeige')}</button>;
-              // Hunter: letzter Ping je freiem Spieler auf einen Blick.
-              const lastPings = role === 'hunter' ? players.filter((p) => ['aktiv', 'ausserhalb'].includes(p.state)).map((p) => ({ p, last: [...s.pings].reverse().find((x) => x.participant_id === p.id && x.lat != null) })) : [];
-              return (
-                <>
-                  {!fullMap && <div className="map-info dark">{info}</div>}
-                  {!fullMap && <PlayerAlerts s={s} now={now} act={act} />}
-                  <div className="map-box" data-guide="map">
-                    <MapView zones={zones} markers={markers} fitKey={g.id} height="58dvh" showDay={g.phase ?? g.current_day} onFullscreen={setFullMap}
-                      overlay={role === 'hunter' && !ended ? (m, v) => <HunterDraw map={m} styleVer={v} gameId={g.id} /> : undefined}
-                      fullTop={fullMap ? (
-                        <div className="stack" style={{ gap: 6 }}>
-                          <div className="map-info">{info}{canSos && <button type="button" className="sos small" onClick={() => setSosAsk(true)}>{t('SOS')}</button>}</div>
-                          <PlayerAlerts s={s} now={now} act={act} compact />
-                        </div>
-                      ) : undefined}>
-                      {fullMap ? <>{actions}{pingPick}{othersBtn}{dangerBtn}</> : null}
-                    </MapView>
+              const myPending = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'wartet_auf_bestaetigung') : [];
+              const myRejected = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'abgelehnt' && now - new Date(c.at).getTime() < 10 * 60000) : [];
+              const meColor = colorFor(s, s.me.id);
+              const hud = (
+                <div className="hud">
+                  <div className="hud-row">
+                    <span className="hud-me" data-guide="me" title={roleLabel} aria-label={roleLabel}
+                      style={myTag ? { color: meColor, borderColor: meColor } : undefined}>{myTag ?? <Icon name="eye" size={17} />}</span>
+                    <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
+                    {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
+                    <span className="spacer" />
+                    {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
                   </div>
-                  {role === 'zuschauer' && <SpectatorLegend s={s} />}
-                  {!fullMap && (
-                    <div className="map-bar">
-                      {role !== 'spieler' && (
-                        <div className="map-bar-pings">
-                          <span className="pchip"><Icon name="users" size={15} /> {s.free_players}/{players.length} {t('Spieler frei')}</span>
-                          {s.pings.some((p) => p.source === 'speedhunt' && p.lat != null) && <span className="pchip"><i className="ring-dot" style={{ borderColor: RING_BLITZ }} /> {t('Blitzjagd')}</span>}
-                          {lastPings.map(({ p, last }) => (
-                            <span key={p.id} className="pchip">
-                              <span className="av" style={{ width: 24, height: 24, fontSize: 11, color: colorFor(s, p.id), background: `${colorFor(s, p.id)}22`, borderColor: `${colorFor(s, p.id)}66` }}>{p.tag ?? '?'}</span>
-                              {last ? `${SOURCE_LABELS[last.source] ?? last.source} ${clock(last.at)}` : '–'}
-                            </span>
-                          ))}
-                        </div>
+                  <div className="map-info">
+                    {role === 'spieler' && s.me.radar && (
+                      <span className={`map-chip${s.me.radar.near ? ' red pulse' : ' green'}`} role="status">
+                        <Icon name="radar" size={15} /> {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
+                        {' · '}{countdown(s.me.radar.ends_at, now)}
+                      </span>
+                    )}
+                    {role === 'spieler' && activeJokers(s).map((e) => (
+                      <span key={e.id} className="map-chip green" role="status"><Icon name={jokerIcon(e.type)} size={15} /> {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
+                    ))}
+                    {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
+                      <span className="map-chip yellow"><Icon name="shrink" size={15} /> {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
+                    )}
+                    {blitzNow.length > 0 && <span className="map-chip red pulse"><Icon name="bolt" size={15} /> {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
+                    {role === 'spieler' && s.me.state === 'ausserhalb' && <span className="map-chip red pulse">{t('Zurück ins Spielfeld!')}</span>}
+                    {role === 'spieler' && !playerActive && <span className="map-chip">{STATE_LABELS[s.me.state] ?? s.me.state}</span>}
+                    {myPending.map((c) => <span key={c.id} className="map-chip yellow"><Icon name="hand" size={15} /> {t('Warte auf {0}', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
+                    {myRejected.map((c) => <span key={c.id} className="map-chip red">{t('{0} hat den Fang abgelehnt.', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
+                  </div>
+                  <PlayerAlerts s={s} now={now} act={act} compact />
+                  {banners}
+                </div>
+              );
+              return (
+                <div className="map-box" data-guide="map">
+                  <MapView fill zones={zones} markers={markers} fitKey={g.id} showDay={g.phase ?? g.current_day} fullTop={hud}
+                    overlay={role === 'hunter' && !ended ? (m, v) => <HunterDraw map={m} styleVer={v} gameId={g.id} /> : undefined}>
+                    <div className="map-actions-row">
+                      {role === 'hunter' && <SpeedhuntButtons s={s} now={now} act={act} onOpen={() => setBlitzOpen(true)} />}
+                      {role === 'hunter' && <button type="button" className="map-chip big primary-chip" onClick={() => setSheet('fangen')}><Icon name="hand" size={18} /> {t('Fangen')}</button>}
+                      {playerActive && g.config.joker.enabled && (
+                        <button type="button" className="map-chip big primary-chip" onClick={() => setSheet('joker')}><Icon name="joker" size={18} /> {t('Joker')}{s.me.inventory.length > 0 ? ` (${s.me.inventory.length})` : ''}</button>
                       )}
-                      {role === 'spieler' && (
-                        <div className="map-status">
-                          <span className={`ri ${playerActive ? 'green' : ''}`}><Icon name="shield" size={17} /></span>
-                          <span className="spacer" style={{ minWidth: 0 }}><strong>{STATE_LABELS[s.me.state] ?? s.me.state}{s.me.live ? ` · ${t('LIVE')}` : ''}</strong> <span className="small muted">· {s.free_players}/{players.length} {t('Spieler frei')}</span></span>
-                          {s.pings.some((p) => p.source === 'speedhunt' && p.lat != null) && <span className="badge"><i className="ring-dot" style={{ borderColor: RING_BLITZ }} /> {t('Blitzjagd')}</span>}
-                        </div>
-                      )}
-                      <div className="map-actions">
-                        {viewBtn}
-                        {role === 'hunter' && <SpeedhuntButtons s={s} now={now} act={act} onOpen={() => setBlitzOpen(true)} />}
-                        {catchBtn}
-                        {jokerBtn}
-                      </div>
+                      <button type="button" className="map-chip big" aria-label={t('Anzeige')} onClick={() => setSheet('anzeige')}><Icon name="layers" size={18} /></button>
                     </div>
-                  )}
-                </>
+                  </MapView>
+                </div>
               );
             })()}
             {tips && <Guide steps={role === 'spieler' ? TIPS_PLAYER : TIPS_HUNTER} onClose={closeTips} />}
@@ -637,6 +589,7 @@ export default function PlayPage() {
                     return (
                       <>
                         <strong style={{ fontSize: 21 }}>{t('Anzeige')}</strong>
+                        <MapStylePicker />
                         {pp && (
                           <label className="view-row">
                             <span className="ri"><Icon name="pin" size={19} /></span>
@@ -678,19 +631,11 @@ export default function PlayPage() {
             )}
           </div>
 
-          <div className="tab-panel aktionen" style={{ display: tab === 'aktionen' ? 'block' : 'none' }}>
-            {role === 'spieler' && <PlayerPanel s={s} now={now} act={act} pos={pos} />}
-            {role === 'hunter' && <HunterPanel s={s} now={now} act={act} pos={pos} onBlitz={() => setBlitzOpen(true)} />}
-            {role === 'zuschauer' && <SpectatorPanel s={s} now={now} />}
-            <details className="acc">
-              <summary>
-                <span className="ico" aria-hidden="true"><Icon name="book" size={19} /></span>
-                <span className="spacer"><span className="t">{t('Spielregeln')}</span><span className="s" style={{ display: 'block' }}>{t('Alles Wichtige in Kürze')}</span></span>
-                <Icon name="chevron" className="chev" />
-              </summary>
-              <div className="body"><RulesSummary config={g.config} /></div>
-            </details>
-          </div>
+          {role === 'zuschauer' && (
+            <div className="tab-panel aktionen" style={{ display: tab === 'aktionen' ? 'block' : 'none' }}>
+              <SpectatorPanel s={s} now={now} />
+            </div>
+          )}
 
           <div className="tab-panel" style={{ display: tab === 'mehr' ? 'block' : 'none' }}>
             {g.host && (

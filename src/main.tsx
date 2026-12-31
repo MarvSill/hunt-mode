@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './lib/auth';
 import { useLang } from './i18n';
-import { ensureNotifyPermission, isNative, setupNotifyChannel } from './lib/native';
+import { ensureNotifyPermission, isNative, onNotificationTap, setupNotifyChannel } from './lib/native';
 import { installTapFeedback } from './lib/haptics';
 
 // Echte App: Benachrichtigungen erlauben (auch nötig für die Standort-Meldung auf Android 13+).
@@ -15,6 +15,11 @@ if (isNative) {
     ?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
 }
 if (isNative) void setupNotifyChannel().then(() => ensureNotifyPermission());
+// Tipp auf eine Benachrichtigung: in der App dorthin wechseln (ohne neu zu laden).
+onNotificationTap((url) => {
+  window.history.pushState({}, '', url);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+});
 installTapFeedback();
 // Tastatur offen (Textfeld hat den Fokus): Klasse am body, damit die Leiste unten Platz macht.
 const isTextField = (el: EventTarget | null) => el instanceof HTMLTextAreaElement

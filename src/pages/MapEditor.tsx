@@ -16,7 +16,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Info from '../components/Info';
 import { esc, pointIcon, zoneBadge, zoneStyle } from '../components/leafletZones';
 import { STEP_HELP, ZONE_HELP } from '../shared/help';
-import { formatMinutes } from '../shared/format';
 import { api, ZONE_INFO, ZONE_KINDS, type MapFeature, type ZoneKind } from '../lib/engine';
 import {
   areaKm2, bandFromLine, centerOf, checkMap, circleWithArea, clipTo, exitPlaceOk, fieldOfPhase, INSIDE_FIELD, middleOf, nearestExitPlace, outsideShare, pointInside,
@@ -27,10 +26,9 @@ import { transformScale } from '@turf/turf';
 import { suggestHazards, type HazardSuggestion } from '../lib/hazards';
 import { errorText } from '../lib/supabase';
 import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config';
-import { durationText, fitTimes, huntMinutes, timeLimits } from '../shared/timeRules';
+import { fitTimes, huntMinutes, timeLimits } from '../shared/timeRules';
 import Loader from '../components/Loader';
 import { t, lazy } from '../i18n';
-import { Recommend } from '../components/ui';
 
 interface Item { key: string; feature: MapFeature; layer: L.Layer }
 type Tool = 'Polygon' | 'Circle' | 'Marker' | 'Line';
@@ -87,16 +85,22 @@ export default function MapEditorPage() {
   /** Fläche der Form, die gerade gezeichnet wird (km², live). */
   const [drawKm2, setDrawKm2] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  /** Jede Änderung zählt hoch; gespeichert wird automatisch kurz danach. */
+  const rev = useRef(0);
+  const [revTick, setRevTick] = useState(0);
+  const setDirty = (v: boolean) => { if (v) { rev.current++; setRevTick(rev.current); } setDirtyState(v); };
+  const saving = useRef<Promise<boolean> | null>(null);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [preview, setPreview] = useState(1);
   const [hazards, setHazards] = useState<HazardSuggestion[] | null>(null);
   const [hazardBusy, setHazardBusy] = useState(false);
-  const [lineWidth, setLineWidth] = useState(30);
-  const [restrictedType, setRestrictedType] = useState('gleise');
   const [stepIdx, setStepIdx] = useState(0);
+  /** Kurz oben auf der Karte: neue Grösse beim Drücken von + / −. */
+  const [sizeFlash, setSizeFlash] = useState<number | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
   /** Eigener Standort (blauer Punkt), um Spielfeld und Startpunkt dort zu setzen. */
   const [me, setMe] = useState<{ lat: number; lng: number; acc: number } | null>(null);
   const meLayer = useRef<L.LayerGroup | null>(null);
@@ -627,16 +631,6 @@ export default function MapEditorPage() {
     setDrawKm2(pts.length >= 3 ? areaKm2({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...pts.map((q) => [q.lng, q.lat]), [pts[0].lng, pts[0].lat]]] } }) : null);
   }
 
-  /** Spielfeld (Phase 1) ganz löschen, um neu anzufangen. */
-  function deleteField() {
-    const same = sameField(null);
-    for (const o of itemsRef.current.filter(same)) group.current?.removeLayer(o.layer);
-    itemsRef.current = itemsRef.current.filter((x) => !same(x));
-    setItems((prev) => prev.filter((x) => !same(x)));
-    setDirty(true);
-    setMsg({ ok: true, text: t('Spielfeld gelöscht. Erstelle ein neues.') });
-  }
-
   function finishLine() {
     // Linie mit den bisher gesetzten Punkten abschliessen.
     const m = map.current as unknown as { pm: { Draw: { Line: { _finishShape: () => void } } } } | null;
@@ -663,14 +657,6 @@ export default function MapEditorPage() {
     setItems((prev) => prev.filter((x) => x.key !== key));
     setSelected(null);
     setDirty(true);
-  }
-
-  function select(key: string) {
-    setSelected(key);
-    const it = items.find((x) => x.key === key);
-    const l = it?.layer as L.Polygon | L.Circle | undefined;
-    if (l && 'getBounds' in l) map.current?.fitBounds(l.getBounds(), { padding: [40, 40], maxZoom: 17 });
-    el.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function setZone<K extends keyof GameConfig['zone']>(key: K, value: GameConfig['zone'][K]) {
@@ -744,6 +730,21 @@ export default function MapEditorPage() {
     }
   }, [hazards]);
 
+  /** Ein Knopf: Gefahrenstellen holen (falls noch nicht da) und alle übernehmen. */
+  async function takeAllHazards() {
+    const field1 = fieldOfPhase(features, 1);
+    if (!field1) return setMsg({ ok: false, text: t('Zeichne zuerst das Spielfeld.') });
+    let list = hazards;
+    if (!list) {
+      setHazardBusy(true);
+      try { list = await suggestHazards(field1); } catch { list = null; } finally { setHazardBusy(false); }
+      if (!list) return setMsg({ ok: false, text: t('OpenStreetMap ist gerade nicht erreichbar. Versuch es später nochmals oder zeichne die Sperrzonen selbst.') });
+    }
+    if (list.length === 0) { setHazards([]); return setMsg({ ok: true, text: t('Keine Autobahnen, Bahngleise oder grossen Gewässer im Spielfeld gefunden.') }); }
+    takeHazards(list);
+    setMsg({ ok: true, text: t('{0} Gefahrenzonen übernommen.', { 0: list.length }) });
+  }
+
   function takeHazards(list: HazardSuggestion[]) {
     const added = list.map((h) => addItem({ type: 'Feature', geometry: h.shape.geometry, properties: { kind: 'sperrzone', name: h.name, restricted_type: h.type } }));
     setItems((prev) => [...prev, ...added]);
@@ -752,9 +753,17 @@ export default function MapEditorPage() {
   }
 
   async function save(): Promise<boolean> {
+    // Läuft schon ein Speichern: warten, danach mit dem neusten Stand nochmals.
+    while (saving.current) await saving.current;
+    const run = saveNow();
+    saving.current = run;
+    try { return await run; } finally { saving.current = null; }
+  }
+
+  async function saveNow(): Promise<boolean> {
     if (!game || !config || !savedConfig) return false;
+    const at = rev.current;
     setBusy(true);
-    setMsg(null);
     try {
       const list = itemsRef.current.map((it) => {
         const { id: _id, released: _r, visible_from: _v, ...props } = it.feature.properties;
@@ -769,12 +778,8 @@ export default function MapEditorPage() {
         await updateConfig(game.id, config, changes);
         setSavedConfig(config);
       }
-      // Gleich beim Speichern sagen, was noch fehlt oder nicht stimmt (nicht erst beim Starten des Spiels).
-      const errs = issuesRef.current.filter((i) => i.level === 'error');
-      const saved = changes.length ? t('Gespeichert: {0} Elemente und die Einstellungen zur Verkleinerung.', { 0: n }) : t('Gespeichert: {0} Elemente.', { 0: n });
-      if (errs.length) setMsg({ ok: false, text: `${saved} ${t('Aber so kann das Spiel noch nicht starten:')} ${errs.map((i) => i.text).join(' ')}` });
-      else setMsg({ ok: true, text: saved });
-      setDirty(false);
+      void n;
+      if (rev.current === at) setDirtyState(false);
       return true;
     } catch (err) {
       setMsg({ ok: false, text: errorText(err) });
@@ -800,34 +805,6 @@ export default function MapEditorPage() {
 
   function locate() {
     navigator.geolocation?.getCurrentPosition((p) => map.current?.setView([p.coords.latitude, p.coords.longitude], 16), () => setMsg({ ok: false, text: t('Standort nicht verfügbar.') }), { timeout: 8000 });
-  }
-
-  function exportJson() {
-    const fc = { type: 'FeatureCollection', features: items.map((it) => it.feature) };
-    const blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${game?.name ?? 'karte'}.geojson`;
-    a.click();
-  }
-
-  async function importJson(file: File) {
-    try {
-      const fc = JSON.parse(await file.text()) as { features?: MapFeature[] };
-      const list: Item[] = [];
-      for (const f of fc.features ?? []) {
-        if (!f.geometry) continue;
-        const k = (ZONE_KINDS as readonly string[]).includes(f.properties?.kind) ? f.properties.kind : 'spielfeld';
-        list.push(addItem({ type: 'Feature', geometry: f.geometry, properties: { ...f.properties, kind: k } }));
-      }
-      setItems((prev) => [...prev, ...list]);
-      setDirty(true);
-      const b = group.current?.getBounds();
-      if (b?.isValid()) map.current?.fitBounds(b, { animate: false });
-      setMsg({ ok: true, text: t('{0} Elemente importiert. Speichern nicht vergessen.', { 0: list.length }) });
-    } catch {
-      setMsg({ ok: false, text: t('Datei ist kein gültiges GeoJSON.') });
-    }
   }
 
   /** Punkt (Startpunkt, Fluchtpunkt) setzen; den Startpunkt gibt es nur einmal. */
@@ -862,7 +839,6 @@ export default function MapEditorPage() {
     // Nur herauszoomen, wenn das neue Spielfeld nicht ganz sichtbar ist; so sieht man, wie gross es wirklich ist.
     const bounds = (it.layer as L.Polygon).getBounds();
     if (!m.getBounds().contains(bounds)) m.fitBounds(bounds, { padding: [20, 20] });
-    setMsg({ ok: true, text: me ? t('Spielfeld um dich erstellt. Ziehen verschiebt, + / − ändert die Grösse.') : t('Spielfeld erstellt. Ziehen verschiebt, + / − ändert die Grösse.') });
   }
 
   /** Spielfeld mit + / − grösser oder kleiner machen (um die Mitte, Form bleibt gleich). */
@@ -878,6 +854,9 @@ export default function MapEditorPage() {
     itemsRef.current = next;
     setItems(next);
     setDirty(true);
+    setSizeFlash(areaKm2(scaled as Area));
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setSizeFlash(null), 1500);
     // Nicht neu einpassen: sonst sähe das Spielfeld nach + / − immer gleich gross aus. Nur herauszoomen, wenn es nicht mehr ganz sichtbar ist.
     const bounds = (it.layer as L.Polygon).getBounds();
     if (!m.getBounds().contains(bounds)) m.fitBounds(bounds, { padding: [20, 20] });
@@ -905,11 +884,6 @@ export default function MapEditorPage() {
     itemsRef.current = itemsRef.current.filter((x) => x.feature.properties.kind !== 'exit');
     const from = meet ?? meetPoint();
     placePoints('exit', spreadPoints(f, n, from ? [from] : [], blockedArea()), 30);
-  }
-
-  function autoPoints() {
-    autoMeet();
-    setMsg({ ok: true, text: t('Startpunkt gesetzt. Zum Verschieben antippen und ziehen.') });
   }
 
   /** Startpunkt genau dort, wo man gerade steht. */
@@ -959,6 +933,19 @@ export default function MapEditorPage() {
     if (exitsNow === 0) autoExits(4);
   }, [hasField, autoRest, config?.exit.enabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Jede Änderung wird kurz danach selbst gespeichert (kein Speichern-Knopf).
+  useEffect(() => {
+    if (!revTick || !editable || !loaded) return;
+    const h = window.setTimeout(() => { void save(); }, 700);
+    return () => window.clearTimeout(h);
+  }, [revTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Gefahren: Vorschläge selbst holen, sobald der Schritt offen ist (gestrichelt auf der Karte).
+  const gefahrOpen = stepIdx >= 0 && (config?.exit.enabled ? stepIdx === 4 : stepIdx === 3);
+  useEffect(() => {
+    if (gefahrOpen && hasField && hazards === null && !hazardBusy && editable) void loadHazards();
+  }, [gefahrOpen, hasField]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!game || !config) {
     return <div className="app">{msg ? <div className="notice error">{msg.text}</div> : <Loader inline />}</div>;
   }
@@ -983,36 +970,26 @@ export default function MapEditorPage() {
   const limits = timeLimits(config);
   const draw = (p: Pending) => () => startDraw(p);
   const steps: { id: string; icon: string; title: string; text: string; done: boolean; optional?: boolean }[] = [
-    { id: 'feld', icon: '🟩', title: t('Spielfeld'), text: t('Der Bereich, in dem gespielt wird. Alle anderen Zonen liegen darin.'), done: !!field1 },
-    { id: 'treff', icon: '📍', title: t('Startpunkt'), text: t('Hier starten alle. Die Hunter warten hier, bis der Vorsprung vorbei ist.'), done: has('treffpunkt') },
-    { id: 'klein', icon: '⏳', title: t('Kleiner werden'), text: t('Soll das Spielfeld im Spiel kleiner werden? Vor den Fluchtpunkten festlegen.'), done: shrink !== 'aus', optional: true },
-    ...(config.exit.enabled ? [{ id: 'exit', icon: '🏁', title: t('Fluchtpunkt'), text: t('Mindestens 4 Kandidaten in der kleinsten Zone. Kurz vor Schluss wählt die App einen, nur die Spieler sehen ihn.'), done: features.filter((f) => f.properties.kind === 'exit').length >= 4 }] : []),
-    { id: 'gefahr', icon: '⚠️', title: t('Gefahren'), text: t('Nur sehr gefährliche Orte: Autobahnen, Gleise, grosse Gewässer.'), done: has('sperrzone'), optional: true },
+    { id: 'feld', icon: '🟩', title: t('Spielfeld'), text: '', done: !!field1 },
+    { id: 'treff', icon: '📍', title: t('Startpunkt'), text: '', done: has('treffpunkt') },
+    { id: 'klein', icon: '⏳', title: t('Kleiner werden'), text: '', done: true, optional: true },
+    ...(config.exit.enabled ? [{ id: 'exit', icon: '🏁', title: t('Fluchtpunkt'), text: t('Mindestens 4. Die App wählt einen davon.'), done: features.filter((f) => f.properties.kind === 'exit').length >= 4 }] : []),
+    { id: 'gefahr', icon: '⚠️', title: t('Gefahren'), text: '', done: true, optional: true },
     { id: 'fertig', icon: '✅', title: t('Prüfen'), text: t('Hier siehst du, ob die Karte bereit ist.'), done: !issues.some((i) => i.level === 'error') },
   ];
   // stepIdx -1: alle Schritte zugeklappt.
   const cur = stepIdx < 0 ? null : steps[Math.min(stepIdx, steps.length - 1)];
   const exitCount = features.filter((f) => f.properties.kind === 'exit').length;
   const dangerCount = features.filter((f) => f.properties.kind === 'sperrzone').length;
-  const shrinkRec: 'aus' | 'auto' = config.game.duration_minutes <= 120 ? 'aus' : 'auto';
   const shrinkLabel = (v: string) => (v === 'aus' ? t('Nie') : v === 'auto' ? t('Automatisch') : t('Selbst zeichnen'));
   /** Was in einem Schritt schon gesetzt ist (Zeile der Checkliste). */
   const stepStatus = (sid: string) => {
-    if (sid === 'feld') return km2 > 0 ? t('Spielfeld {0} km² · empfohlen etwa {1}', { 0: km2.toFixed(2), 1: kmText(recKm2) }) : t('Noch kein Spielfeld. Empfohlen etwa {0}.', { 0: kmText(recKm2) });
+    if (sid === 'feld') return km2 > 0 ? kmText(km2) : t('Noch kein Spielfeld');
     if (sid === 'treff') return has('treffpunkt') ? t('Gesetzt') : t('Noch nicht gesetzt');
     if (sid === 'klein') return shrinkLabel(shrink);
-    if (sid === 'exit') return `${exitCount} ${t('von mindestens 4 Kandidaten gesetzt.')}`;
+    if (sid === 'exit') return t('{0} gesetzt', { 0: exitCount });
     if (sid === 'gefahr') return dangerCount ? t('{0} Gefahrenzonen', { 0: dangerCount }) : t('Noch keine');
     return '';
-  };
-  /** Empfehlung je Schritt, mit einem Knopf, der sie gleich umsetzt. */
-  const stepRec = (sid: string) => {
-    if (sid === 'feld') return <Recommend text={t('Ein Kreis mit etwa {0} um deinen Standort (oder um die Kartenmitte).', { 0: kmText(recKm2) })} done={km2 > 0 && Math.abs(km2 - recKm2) / recKm2 < 0.25} onApply={() => quickField(recKm2, 'kreis')} />;
-    if (sid === 'treff') return <Recommend text={t('Ein bekannter Ort im Spielfeld, z. B. ein Platz.')} done={has('treffpunkt')} onApply={field1 ? autoPoints : undefined} />;
-    if (sid === 'klein') return <Recommend text={shrinkRec === 'aus' ? t('Bei kurzen Spielen: nie kleiner werden.') : t('Automatisch kleiner werden, so treffen sich am Schluss alle.')} done={shrink === shrinkRec} onApply={() => setZone('shrink_mode', shrinkRec)} />;
-    if (sid === 'exit') return <Recommend text={t('4 Fluchtpunkte automatisch setzen lassen.')} done={exitCount >= 4} onApply={field1 ? () => autoExits(4) : undefined} />;
-    if (sid === 'gefahr') return <Recommend text={t('Gefahrenstellen automatisch vorschlagen lassen und alle übernehmen.')} done={dangerCount > 0} onApply={field1 && !hazardBusy ? (hazards && hazards.length ? () => takeHazards(hazards) : loadHazards) : undefined} />;
-    return null;
   };
   const legend = (['spielfeld', 'sperrzone', 'treffpunkt', 'exit'] as ZoneKind[]).filter((k) => k === 'spielfeld' || has(k));
 
@@ -1024,7 +1001,6 @@ export default function MapEditorPage() {
           ? <button type="button" className="button ghost back" aria-label={t('Zurück')} onClick={async () => { if (!dirty || (await save())) navigate(`/neu?spiel=${id}`, { replace: true }); }}><Icon name="back" /></button>
           : <Link to={`/spiel/${id}`} className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>}
         <h1 className={setup ? 'wiz-title' : undefined}>{setup ? t('Neues Spiel · {0} von {1}', { 0: 5, 1: 5 }) : t('Karte')}</h1>
-        {editable && !setup && <button className="primary small" onClick={save} disabled={busy || !dirty || !loaded}>{busy ? t('Speichere …') : dirty ? t('Speichern') : t('Gespeichert')}</button>}
       </div>
       {setup && editable && (
         <>
@@ -1045,6 +1021,7 @@ export default function MapEditorPage() {
 
       <div className="map-wrap">
         <div ref={el} className="map" style={{ height: '48dvh' }} />
+        {sizeFlash != null && <div className="size-flash">{kmText(sizeFlash)}</div>}
         <div className="map-overlay-tl"><MapStylePicker /></div>
         {pending && (
           <div className="draw-hint">
@@ -1068,9 +1045,6 @@ export default function MapEditorPage() {
         ))}
         {shrink !== 'aus' && phases > 1 && <span><i className="swatch dashed" />{t('spätere Grenze')}</span>}
       </div>
-      <div className="muted small" style={{ margin: '6px 0' }}>
-        {km2 > 0 ? t('Spielfeld {0} km² · empfohlen etwa {1}', { 0: km2.toFixed(2), 1: kmText(recKm2) }) : t('Noch kein Spielfeld. Empfohlen etwa {0}.', { 0: kmText(recKm2) })}
-      </div>
       {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
 
       {sel && (
@@ -1086,7 +1060,7 @@ export default function MapEditorPage() {
 
       {editable && (!setup || field1 || manual) && (
         <div className="checklist">
-          <h2 className="section-title split">{t('Deine Karte')} <span className="cl-count">{t('{0} von {1} fertig', { 0: steps.filter((x) => x.id !== 'fertig' && x.done).length, 1: steps.length - 1 })}</span></h2>
+          <h2 className="section-title">{t('Deine Karte')}</h2>
           <div className="cl">
             {steps.map((st, i) => {
               if (st.id === 'fertig') return null;
@@ -1094,58 +1068,43 @@ export default function MapEditorPage() {
               return (
                 <div key={st.id} className={`cl-item${open ? ' open' : ''}${st.done ? ' done' : ''}`}>
                   <button type="button" className="cl-row" aria-expanded={open} onClick={() => (open ? goStep(-1) : goStep(i))}>
-                    <span className="cl-mark">{st.done ? <Icon name="check" size={16} /> : i + 1}</span>
+                    <span className={`cl-mark${st.done ? '' : ' bad'}`}>{st.done ? <Icon name="check" size={16} /> : '✕'}</span>
                     <span className="spacer">
-                      <span className="cl-title">{st.title}{st.optional ? <span className="muted small"> · {t('freiwillig')}</span> : null}</span>
+                      <span className="cl-title">{st.title}</span>
                       <span className="cl-sub">{stepStatus(st.id)}</span>
                     </span>
-                    {open ? <Icon name="chevron" className="cl-chev open" /> : st.done ? <span className="chip">{t('Ändern')}</span> : <Icon name="chevron" className="cl-chev" />}
+                    <Icon name="chevron" className={`cl-chev${open ? ' open' : ''}`} />
                   </button>
                   {open && (
                     <div className="cl-body stack">
-                      <div className="muted small">{st.text} <Info title={st.title} text={STEP_HELP[st.id]} /></div>
-                      {stepRec(st.id)}
+                      {st.text && <div className="muted small">{st.text} <Info title={st.title} text={STEP_HELP[st.id]} /></div>}
           {cur?.id === 'feld' && (
                         <>
-                          <div className="small">
-                            <strong>✨ {t('Empfohlene Fläche: etwa {0}', { 0: kmText(recKm2) })}</strong> <Info title={t('Empfohlene Fläche')} text={t('Berechnet aus Ping-Abstand ({0}), Anzahl Pings, Anzahl Hunter ({1}) und Fortbewegung. Das ist nur ein Richtwert: die passende Grösse hängt auch von der Umgebung ab (Häuser, Wald, Wasser, Strassen). Du kannst die Fläche jederzeit selbst anpassen.', { 0: formatMinutes(config.ping.interval_minutes), 1: config.roles.hunters_max })} />
-                          </div>
-                          <div className="muted small">{me ? t('Um deinen Standort:') : t('Karte auf den Ort schieben, dann:')}</div>
-                          <div className="tool-row size-row">
-                            <button className="size-btn primary" onClick={() => quickField(recKm2, 'kreis')}>
-                              <strong>{t('◯ Kreis')}</strong><span className="small">{kmText(recKm2)}</span>
-                            </button>
-                          </div>
-                          <div className="muted small">{t('Oder selbst zeichnen:')}</div>
-                          <div className="tool-row">
-                            <button onClick={draw({ kind: 'spielfeld', tool: 'Circle' })}>{t('◯ Kreis')}</button>
-                          </div>
-                          {field1 && editable && (
+                          {field1 ? (
                             <div className="row" style={{ alignItems: 'center', gap: 10 }}>
                               <button type="button" className="big" style={{ minWidth: 56, fontSize: 24 }} aria-label={t('Spielfeld kleiner')} onClick={() => scaleField(1 / 1.2)}>−</button>
-                              <div className="spacer" style={{ textAlign: 'center' }}><strong>{kmText(areaKm2(field1))}</strong><div className="muted small">{t('Grösse des Spielfelds')}</div></div>
+                              <div className="spacer" style={{ textAlign: 'center' }}><strong>{kmText(km2)}</strong></div>
                               <button type="button" className="big" style={{ minWidth: 56, fontSize: 24 }} aria-label={t('Spielfeld grösser')} onClick={() => scaleField(1.2)}>+</button>
                             </div>
+                          ) : (
+                            <button className="primary" onClick={() => quickField(recKm2)}>{me ? t('Spielfeld um mich') : t('Spielfeld in der Kartenmitte')}</button>
                           )}
-                          {field1 && <div className="muted small">{t('Antippen = Ecken verschieben · lange drücken = ganze Zone verschieben')}</div>}
-                          {field1 && editable && <button type="button" className="ghost small" onClick={deleteField}>🗑 {t('Spielfeld löschen')}</button>}
+                          <button onClick={draw({ kind: 'spielfeld', tool: 'Circle' })}>{t('Selbst zeichnen')}</button>
                         </>
                       )}
 
                       {cur?.id === 'treff' && (
                         <>
-                          <button className="primary" onClick={meetHere} disabled={!field1 || !me}>{t('📍 Hier (mein Standort)')}</button>
-                          <button onClick={autoPoints} disabled={!field1}>{t('✨ Automatisch')}</button>
-                          <button onClick={draw({ kind: 'treffpunkt', tool: 'Marker' })} disabled={!field1}>{t('👆 Selbst antippen')}</button>
+                          <button className="primary" onClick={meetHere} disabled={!field1 || !me}>{t('Mein Standort')}</button>
+                          <button onClick={draw({ kind: 'treffpunkt', tool: 'Marker' })} disabled={!field1}>{t('Selbst antippen')}</button>
                           {!me && <div className="muted small">{t('Warte auf deinen Standort … (Standort erlauben)')}</div>}
                         </>
                       )}
 
                       {cur?.id === 'exit' && (
                         <>
-                          <button className="primary" onClick={() => autoExits(4)} disabled={!field1}>{t('✨ 4 Fluchtpunkte automatisch')}</button>
-                          <button onClick={draw({ kind: 'exit', tool: 'Marker' })} disabled={!field1}>{t('👆 Fluchtpunkte selbst setzen')}</button>
-                          <div className="muted small">{features.filter((f) => f.properties.kind === 'exit').length} {t('von mindestens 4 Kandidaten gesetzt.')}</div>
+                          <button className="primary" onClick={() => autoExits(4)} disabled={!field1}>{t('Automatisch')}</button>
+                          <button onClick={draw({ kind: 'exit', tool: 'Marker' })} disabled={!field1}>{t('Selbst setzen')}</button>
                         </>
                       )}
 
@@ -1158,13 +1117,11 @@ export default function MapEditorPage() {
                         </div>
                         {shrink !== 'aus' && (
                           <>
-                            <NumberRow label={t('Kleiner alle (Minuten, Jagd dauert {0})', { 0: durationText(huntMinutes(config)) })} value={config.zone.shrink_every_minutes} min={5} max={limits['zone.shrink_every_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_every_minutes', v)} />
-                            <div className="muted small">{phases} {t('Phasen → das Spielfeld ändert sich')} {Math.max(0, phases - 1)}{t('-mal.')}</div>
+                            <NumberRow label={t('Kleiner alle (min)')} value={config.zone.shrink_every_minutes} min={5} max={limits['zone.shrink_every_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_every_minutes', v)} />
                             {shrink === 'auto' && (
-                              <NumberRow label={t('Kleiner um (% Fläche je Schritt)')} value={config.zone.auto_shrink_percent} min={1} max={80} step={5} onChange={(v) => setZone('auto_shrink_percent', v)} />
+                              <NumberRow label={t('Kleiner um (%)')} value={config.zone.auto_shrink_percent} min={1} max={80} step={5} onChange={(v) => setZone('auto_shrink_percent', v)} />
                             )}
-                            <NumberRow label={t('Vorher ankündigen (Minuten)')} value={config.zone.shrink_announce_minutes} min={0} max={limits['zone.shrink_announce_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_announce_minutes', v)} />
-                            {shrink === 'auto' && <div className="muted small">{t('Wird Richtung Fluchtpunkt kleiner (sonst Richtung Mitte).')}</div>}
+                            <NumberRow label={t('Vorher ankündigen (min)')} value={config.zone.shrink_announce_minutes} min={0} max={limits['zone.shrink_announce_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_announce_minutes', v)} />
                             {shrink === 'manuell' && phases > 1 && (
                               <div className="stack">
                                 {Array.from({ length: phases - 1 }, (_, i) => i + 2).map((p) => {
@@ -1177,7 +1134,6 @@ export default function MapEditorPage() {
                                     </div>
                                   );
                                 })}
-                                <div className="muted small">{t('Tipp: „Vorherige −25 %“ legt einen kleineren Kreis an, den du danach verschieben kannst.')}</div>
                               </div>
                             )}
                             {phases > 1 && (
@@ -1193,55 +1149,30 @@ export default function MapEditorPage() {
 
                       {cur?.id === 'gefahr' && (
                         <>
-                        <button onClick={loadHazards} disabled={!field1 || hazardBusy}>{hazardBusy ? t('Suche …') : t('🔎 Gefahrenstellen automatisch vorschlagen')}</button>
                         <div className="notice warning small">{t('Vorschläge aus OpenStreetMap, nie vollständig.')} <Info title={t('Gefahren-Vorschläge')} text={'Die automatischen Vorschläge kommen aus OpenStreetMap und sind nie vollständig. Es kann weitere Gefahren geben, z. B. Baustellen, neue Strassen, Gleise, Gewässer oder Privatgrund. Schau dir das Spielfeld selbst an und ergänze fehlende Stellen von Hand.'} /></div>
-                        {hazards && hazards.length > 0 && (
-                          <div className="stack">
-                            <div className="row"><strong className="spacer">{hazards.length} {t('Vorschläge')}</strong><button className="small primary" onClick={() => takeHazards(hazards)}>{t('Alle übernehmen')}</button></div>
-                            {hazards.map((h) => (
-                              <div key={h.key} className="phase-row">
-                                <span className="spacer">{restrictedInfo(h.type).icon} {h.name} <span className="muted small">({restrictedInfo(h.type).label})</span></span>
-                                <button className="small" onClick={() => takeHazards([h])}>{t('Übernehmen')}</button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <label className="field">
-                          {t('Art der Gefahr')}
-                          <select value={restrictedType} onChange={(e) => setRestrictedType(e.target.value)}>
-                            {Object.entries(RESTRICTED_TYPES).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
-                          </select>
-                        </label>
-                        <div className="tool-row">
-                          <button onClick={draw({ kind: 'sperrzone', tool: 'Polygon', restrictedType })} disabled={!field1}>{t('✎ Fläche')}</button>
-                          <button onClick={draw({ kind: 'sperrzone', tool: 'Line', restrictedType, widthM: lineWidth })} disabled={!field1}>{t('〰 Entlang Strasse/Gleis')}</button>
-                        </div>
-                        <NumberRow label={t('Breite bei Linien (m)')} value={lineWidth} min={5} max={200} step={5} onChange={setLineWidth} />
+                        <button className="primary" onClick={() => void takeAllHazards()} disabled={!field1 || hazardBusy || hazards?.length === 0}>
+                          {hazardBusy ? t('Suche …') : hazards && hazards.length ? t('{0} Gefahrenstellen übernehmen', { 0: hazards.length }) : hazards ? t('Keine weiteren Gefahrenstellen') : t('Gefahrenstellen übernehmen')}
+                        </button>
                         </>
                       )}
 
-                      {i < steps.length - 2 && <button type="button" className={st.done || st.optional ? 'primary' : ''} onClick={() => goStep(i + 1)}>{st.done || st.optional ? t('Weiter →') : t('Überspringen →')}</button>}
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
-          <h2 className="section-title">{t('Prüfen')}</h2>
-          <div className="stack">
-            <>
-              {issues.length === 0 && <div className="notice success">{t('Alles in Ordnung. Die Karte ist bereit.')}</div>}
-              {issues.map((i, n) => <div key={n} className={`notice ${i.level === 'error' ? 'error' : 'warning'}`}>{i.text}</div>)}
+          {(issues.some((i) => i.level === 'error') || sticking.length > 0) && (
+            <div className="stack" style={{ marginTop: 12 }}>
+              {issues.filter((i) => i.level === 'error').map((i, n) => <div key={n} className="notice error">{i.text}</div>)}
               {sticking.length > 0 && (
                 <div className="notice warning">
                   {sticking.length} {t('Zone(n) ragen über das Spielfeld hinaus.')}{' '}
                   <button className="small" onClick={clipAll}>{t('Zuschneiden')}</button>
                 </div>
               )}
-              {dirty && !setup && <button className="primary" onClick={save} disabled={busy || !loaded}>{busy ? t('Speichere …') : t('Karte speichern')}</button>}
-            </>
-          
-          </div>
+            </div>
+          )}
           {setup && (
             <div className="sticky-cta">
               <button className="primary block big" disabled={busy || !loaded || !field1}
@@ -1253,43 +1184,6 @@ export default function MapEditorPage() {
         </div>
       )}
 
-      <details className="card" style={{ marginTop: 12 }}>
-        <summary><strong>{t('Alles auf der Karte ({0})', { 0: items.length })}</strong> <span className="muted small">{t('· Spielfeld, Punkte und Gefahrenzonen · zum Ändern antippen')}</span></summary>
-        {items.length === 0 && <span className="muted small">{t('Noch nichts gesetzt.')}</span>}
-        <ul className="list zone-list">
-          {items.map((it) => {
-            const p = it.feature.properties;
-            const size = it.feature.geometry.type === 'Point' ? `${p.radius_m ?? 30} m` : `${areaKm2(asArea(it.feature)).toFixed(2)} km²`;
-            return (
-              <li key={it.key} className={it.key === selected ? 'selected' : ''} onClick={() => select(it.key)}>
-                <span>{p.kind === 'sperrzone' ? restrictedInfo(p.restricted_type).icon : ICON[p.kind]}</span>
-                <span className="spacer">
-                  {ZONE_INFO[p.kind].label}
-                  {p.kind === 'spielfeld' && p.day_index ? ` · ${unitLabel} ${p.day_index}` : ''}
-                  {p.kind === 'sperrzone' && <span className="muted small"> · {restrictedInfo(p.restricted_type).label}</span>}
-                </span>
-                <span className="muted small">{size}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {editable && (
-          <div className="row" style={{ marginTop: 12 }}>
-            <button className="small" onClick={exportJson}>{t('GeoJSON exportieren')}</button>
-            <label className="button small">
-              {t('GeoJSON importieren')}
-              <input type="file" accept=".json,.geojson,application/geo+json" hidden disabled={!loaded} onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
-            </label>
-          </div>
-        )}
-      </details>
-
-      {editable && dirty && (
-        <div className="save-bar">
-          <span className="spacer small">{t('Ungespeicherte Änderungen')}</span>
-          <button className="primary" onClick={save} disabled={busy || !loaded}>{busy ? t('Speichere …') : t('Speichern')}</button>
-        </div>
-      )}
     </div>
   );
 }

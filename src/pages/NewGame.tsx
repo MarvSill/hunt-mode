@@ -268,51 +268,9 @@ export default function NewGamePage() {
         {step === 1 && (
           <div className="wiz">
             <h2 className="wiz-q">{t('Wie heisst euer Spiel?')}</h2>
-            <p className="wiz-s">{t('Am besten der Ort, z. B. „Zürich Altstadt“.')}</p>
             <label className="field">
               <input className="wiz-input" required autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. Zürich Altstadt')} aria-label={t('Name des Spiels')} />
             </label>
-            <div className="wiz-foot"><button className="primary block big" disabled={!name.trim()}>{t('Weiter')} <Icon name="chevron" /></button></div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="wiz">
-            <h2 className="wiz-q">{t('Wie viele seid ihr?')}</h2>
-            <p className="wiz-s">{t('Spieler verstecken sich, Hunter jagen sie.')}</p>
-            <div className="wiz-opts">
-              <Counter icon="👥" label={t('Zusammen')} sub={t('alle, die mitspielen')} value={c.roles.players_max + c.roles.hunters_max} min={2} max={150}
-                onChange={(v) => { const r = recSplit(v); setPeople(r.players, r.hunters); }} />
-              <Counter icon="🏃" label={t('Spieler')} sub={t('verstecken sich')} value={c.roles.players_max} min={1} max={100} onChange={(v) => setPeople(v, c.roles.hunters_max)} />
-              <Counter icon="🎯" label={t('Hunter')} sub={t('jagen als Team')} value={c.roles.hunters_max} min={1} max={50} onChange={(v) => setPeople(c.roles.players_max, v)} />
-            </div>
-            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Bei „Zusammen“ teilt die App passend auf.')}</p>
-            <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="wiz">
-            <h2 className="wiz-q">{t('Wie viel Zeit habt ihr?')}</h2>
-            <p className="wiz-s">{t('Jagdzeit ohne Vorsprung. Den Rest stellt die App ein.')}</p>
-            <div>
-              <div className="time-chips">
-                {QUICK_TIMES.map((m) => (
-                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => { timeTouched.current = true; setDuration(m); }}>
-                    {m === 1440 || m < 60 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
-                  </button>
-                ))}
-              </div>
-              <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) && !origin ? ' on' : ''}`}>
-                <span className="spacer"><span className="t">{t('Andere Zeit')}</span><span className="s">{t('Mit − und + selbst einstellen')}</span></span>
-                <span className="own-dur">
-                  <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, -1)); }}><Icon name="minus" size={20} /></button>
-                  <strong>{formatMinutes(c.game.duration_minutes)}</strong>
-                  <button type="button" className="iconbtn" aria-label={t('Länger')} disabled={c.game.duration_minutes >= 20160} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, 1)); }}><Icon name="plus" size={20} /></button>
-                </span>
-              </div>
-            </div>
-            <p className="muted small" style={{ margin: '10px 4px 0' }}>{t('Empfohlen für {0} Spieler: {1}.', { 0: c.roles.players_max, 1: formatMinutes(recDuration(c.roles.players_max)) })}</p>
             {(templates.length > 0 || origin) && (
               <>
                 <div className="section-title" style={{ marginTop: 18 }}>{t('Oder wie gespeichert')}</div>
@@ -354,6 +312,44 @@ export default function NewGamePage() {
                 </label>
               </div>
             )}
+            <div className="wiz-foot"><button className="primary block big" disabled={!name.trim()}>{t('Weiter')} <Icon name="chevron" /></button></div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="wiz">
+            <h2 className="wiz-q">{t('Wie viele seid ihr?')}</h2>
+            <div className="wiz-opts">
+              <Counter icon="👥" label={t('Zusammen')} value={c.roles.players_max + c.roles.hunters_max} min={2} max={150}
+                onChange={(v) => { const r = recSplit(v); setPeople(r.players, r.hunters); }} />
+              <Counter icon="🏃" label={t('Spieler')} sub={t('verstecken sich')} value={c.roles.players_max} min={1} max={100} onChange={(v) => setPeople(v, c.roles.hunters_max)} />
+              <Counter icon="🎯" label={t('Hunter')} sub={t('jagen als Team')} value={c.roles.hunters_max} min={1} max={50} onChange={(v) => setPeople(c.roles.players_max, v)} />
+            </div>
+            <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="wiz">
+            <h2 className="wiz-q">{t('Wie viel Zeit habt ihr?')}</h2>
+            <p className="wiz-s">{t('Ohne Vorsprung.')}</p>
+            <div>
+              <div className="time-chips">
+                {QUICK_TIMES.map((m) => (
+                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => { timeTouched.current = true; setDuration(m); }}>
+                    {m === 1440 || m < 60 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
+                  </button>
+                ))}
+              </div>
+              <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) && !origin ? ' on' : ''}`}>
+                <span className="spacer"><span className="t">{t('Andere Zeit')}</span></span>
+                <span className="own-dur">
+                  <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, -1)); }}><Icon name="minus" size={20} /></button>
+                  <strong>{formatMinutes(c.game.duration_minutes)}</strong>
+                  <button type="button" className="iconbtn" aria-label={t('Länger')} disabled={c.game.duration_minutes >= 20160} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, 1)); }}><Icon name="plus" size={20} /></button>
+                </span>
+              </div>
+            </div>
             <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
           </div>
         )}
@@ -460,12 +456,12 @@ function stepDuration(min: number, dir: 1 | -1): number {
 
 /** Zähler mit − / + (Spieler, Hunter). */
 function Counter({ icon, label, sub, value, min, max, onChange }: {
-  icon: string; label: string; sub: string; value: number; min: number; max: number; onChange: (v: number) => void;
+  icon: string; label: string; sub?: string; value: number; min: number; max: number; onChange: (v: number) => void;
 }) {
   return (
     <div className="wiz-opt">
       <span className="wiz-ic" aria-hidden="true">{icon}</span>
-      <span className="spacer"><span className="t">{label}</span><span className="s">{sub}</span></span>
+      <span className="spacer"><span className="t">{label}</span>{sub && <span className="s">{sub}</span>}</span>
       <span className="own-dur">
         <button type="button" className="iconbtn" aria-label={t('{0} weniger', { 0: label })} disabled={value <= min} onClick={() => onChange(value - 1)}><Icon name="minus" size={20} /></button>
         <strong className="cnt">{value}</strong>

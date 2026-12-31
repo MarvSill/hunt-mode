@@ -4,8 +4,6 @@ import { colorFor, Confirm, nameOf, Section, tagOf, type PanelProps } from './co
 import { t } from '../i18n';
 import Icon, { type IconName } from '../components/Icon';
 import { Ring, TagAvatar } from '../components/ui';
-import { STATE_LABELS } from '../lib/engine';
-import { pingLeft } from './HunterPanel';
 
 /** Linien-Icon je Joker (statt Emoji). */
 export function jokerIcon(type: string): IconName {
@@ -16,7 +14,6 @@ export function jokerIcon(type: string): IconName {
  * Spieler-Bereich, aufgeteilt (Runde 17):
  * - PlayerAlerts: was gerade wichtig ist, direkt bei der Karte (Fang bestätigen, ausserhalb, Gefahrenzone, Blitzjagd,
  *   Fluchtpunkt). Erscheint nur, wenn es gerade gilt.
- * - PlayerPanel ("Aktionen"): Joker (und Nähe-Radar, wenn aktiv).
  * - PlayerMore ("Mehr"): Status, Aufgeben.
  */
 export function PlayerAlerts({ s, now, act, compact = false }: Pick<PanelProps, 's' | 'now' | 'act'> & { compact?: boolean }) {
@@ -59,47 +56,6 @@ export function PlayerAlerts({ s, now, act, compact = false }: Pick<PanelProps, 
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/** "Aktionen" der Spieler: Joker (und Nähe-Radar, wenn aktiv). */
-export default function PlayerPanel({ s, now, act }: PanelProps) {
-  const cfg = s.game.config;
-  const me = s.me;
-  const g = s.game;
-  const active = ['aktiv', 'ausserhalb'].includes(me.state);
-  const running = ['laeuft', 'finale'].includes(g.status) && !g.paused;
-
-  if (!active) {
-    return (
-      <Section title={me.state === 'im_ziel' ? t('Geschafft!') : me.state === 'notfall' ? t('Notfall gemeldet') : t('Du bist raus')}>
-        <p className="muted">
-          {me.state === 'gefangen' && t('Du wurdest gefangen. Du kannst weiter zuschauen.')}
-          {me.state === 'im_ziel' && t('Du hast den Fluchtpunkt erreicht. Warte auf das Spielende.')}
-          {me.state === 'notfall' && t('Alle sind informiert und kommen helfen. Das Spiel ist unterbrochen. Beenden kannst du den Notfall oben.')}
-          {['disqualifiziert', 'aufgegeben', 'verloren'].includes(me.state) && t('Du nimmst nicht mehr am Spiel teil.')}
-        </p>
-      </Section>
-    );
-  }
-
-  const players = s.participants.filter((p) => p.role === 'spieler');
-  const showPing = !!me.next_ping_at && !g.paused && g.status !== 'vorsprung';
-  return (
-    <div className="stack">
-      <div className={`card status-hero${me.live || me.state === 'ausserhalb' ? ' live' : ''}`}>
-        {showPing && <Ring pct={pingLeft(g, me.next_ping_at, now)} big={countdown(me.next_ping_at, now)} small={clock(me.next_ping_at)} size={86} />}
-        <div className="spacer" style={{ minWidth: 0 }}>
-          <div className="tag2">{t('Status')}</div>
-          <div style={{ fontWeight: 800, fontSize: 20 }}>{STATE_LABELS[me.state] ?? me.state}{me.live ? ` · ${t('LIVE')}` : ''}</div>
-          <div className="small muted">{s.free_players}/{players.length} {t('Spieler frei')}</div>
-        </div>
-      </div>
-      {me.radar && <RadarCard radar={me.radar} now={now} />}
-      {cfg.joker.enabled && <JokerBox s={s} now={now} act={act} running={running} />}
-      {cfg.joker.enabled && s.me.inventory.length === 0 && <div className="muted small">{t('Noch keine Joker frei.')}</div>}
-      <Confirm className="ghost block" label={t('Aufgeben')} confirm={t('Wirklich aufgeben?')} onYes={() => act(() => api.giveUp(g.id))} />
     </div>
   );
 }
@@ -170,19 +126,6 @@ export function JokerBox({ s, now, act, running, list = false }: Pick<PanelProps
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** Nähe-Radar (Joker): gross und klar, ob ein Hunter nah ist. Wo er ist, zeigt er nie. */
-function RadarCard({ radar, now }: { radar: NonNullable<PanelProps['s']['me']['radar']>; now: number }) {
-  const near = radar.near;
-  return (
-    <div className={`notice stack ${near ? 'error pulse' : near === false ? 'success' : ''}`} role="status" aria-live="polite">
-      <strong style={{ fontSize: 18 }}><Icon name="radar" size={18} /> {near
-        ? t('Hunter näher als {0} m!', { 0: radar.distance_m })
-        : near === false ? t('Kein Hunter näher als {0} m', { 0: radar.distance_m }) : t('Nähe-Radar: dein Standort fehlt noch')}</strong>
-      <span className="small">{t('Nähe-Radar noch {0}. Es zeigt nur, ob ein Hunter nah ist, nicht wo.', { 0: countdown(radar.ends_at, now) })}</span>
     </div>
   );
 }

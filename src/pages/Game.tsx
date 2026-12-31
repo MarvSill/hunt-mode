@@ -193,7 +193,7 @@ export default function GamePage() {
   const notReady = roster.filter((r) => !r.ready).length;
   const todos = [
     { done: hasField === true, title: t('Karte zeichnen'), text: hasField ? t('Spielfeld ist gesetzt.') : t('Spielfeld und Startpunkt festlegen.'), action: <Link to={`/spiel/${game.id}/karte`} className="button small">{hasField ? t('Ändern') : t('Zeichnen')}</Link> },
-    { done: checks.players > 0 && checks.hunters > 0, title: t('Freunde einladen'), text: hasField ? t('{0} beigetreten · Code {1}', { 0: roster.length - 1, 1: game.code }) : t('Geht, sobald die Karte steht.'), action: hasField ? <button className="small" onClick={share}><Icon name="share" size={18} />{t('Teilen')}</button> : null },
+    { done: roster.length > 1, title: t('Freunde einladen'), text: hasField ? t('{0} beigetreten · Code {1}', { 0: roster.length - 1, 1: game.code }) : t('Geht, sobald die Karte steht.'), action: hasField ? <button className="small" onClick={share}><Icon name="share" size={18} />{t('Teilen')}</button> : null },
     { done: roster.length > 1 && unassigned === 0, title: t('Rollen verteilen'), text: t('{0} Spieler · {1} Hunter{2}', { 0: checks.players, 1: checks.hunters, 2: unassigned ? ` · ${unassigned} offen` : '' }), action: <button className="small" onClick={shuffleRoles}>{t('Zufällig')}</button> },
     { done: roster.length > 1 && notReady === 0, title: t('Alle bereit'), text: notReady ? t('{0} noch nicht bereit', { 0: notReady }) : t('Alle haben die Regeln gelesen.'), action: null },
   ];
@@ -233,21 +233,6 @@ export default function GamePage() {
 
       {inLobby && isHost && hasField !== false && <InviteFriends gameId={game.id} inGame={roster.map((r) => r.user_id)} />}
 
-      {inLobby && isHost && hasField !== false && (
-        <div className="card">
-          <div className="row" style={{ marginBottom: 4 }}><strong className="spacer">{t('Bereit zum Start?')}</strong><span className="muted small">{todos.filter((t) => t.done).length}/{todos.length}</span></div>
-          {todos.map((t, i) => (
-            <div key={t.title} className={`todo${t.done ? ' done' : ''}`} data-guide={`todo-${i}`}>
-              <span className="tick"><Icon name="check" size={16} /></span>
-              <div className="spacer"><div>{t.title}</div><div className="muted small">{t.text}</div></div>
-              {t.action}
-            </div>
-          ))}
-          {me?.role === 'offen' && (
-            <div className="notice" style={{ marginTop: 8 }}>{t('Wähle unten bei deinem Namen auch deine Rolle.')}</div>
-          )}
-        </div>
-      )}
 
       {error && <div className="notice error" style={{ marginBottom: 12 }}>{error}</div>}
 
@@ -276,7 +261,7 @@ export default function GamePage() {
         </div>
       )}
 
-      <details className="acc" open={!isHost && inLobby}>
+      <details className="acc">
         <summary>
           <span className="ico" aria-hidden="true">📖</span>
           <span className="spacer"><span className="t">{t('So läuft das Spiel')}</span><span className="s" style={{ display: 'block' }}>{(preset ? t(preset.name) : t('Eigene Regeln'))} · {formatMinutes(config.game.duration_minutes)}</span></span>
@@ -338,19 +323,30 @@ export default function GamePage() {
         <button className="block" style={{ marginBottom: 12 }} onClick={applyWishes}>{t('Wunschrollen übernehmen')}</button>
       )}
 
-      {inLobby && me && <DeviceCheck gameId={game.id} minBattery={config.lobby.min_battery_percent} />}
 
-      {inLobby && isHost && (
-        <>
-          <IssueList issues={checks.issues} compact />
-          <div className="sticky-cta">
-            <button className="primary block big" data-guide="start" disabled={!checks.canStart || starting} onClick={() => startGame()}>
-              {starting ? t('Starte …') : t('Spiel starten')}
-            </button>
-          </div>
-        </>
+
+      {inLobby && isHost && hasField !== false && (
+        <div className="card">
+          <div className="row" style={{ marginBottom: 4 }}><strong className="spacer">{t('Bereit zum Start?')}</strong><span className="muted small">{todos.filter((t) => t.done).length}/{todos.length}</span></div>
+          {todos.map((t, i) => (
+            <div key={t.title} className={`todo${t.done ? ' done' : ''}`} data-guide={`todo-${i}`}>
+              <span className="tick"><Icon name="check" size={16} /></span>
+              <div className="spacer"><div>{t.title}</div><div className="muted small">{t.text}</div></div>
+              {t.action}
+            </div>
+          ))}
+          {me?.role === 'offen' && (
+            <div className="notice" style={{ marginTop: 8 }}>{t('Wähle unten bei deinem Namen auch deine Rolle.')}</div>
+          )}
+        </div>
       )}
-
+      {inLobby && isHost && (
+        <button className="primary block big" data-guide="start" style={{ marginBottom: 12 }} disabled={!checks.canStart || starting} onClick={() => startGame()}>
+          {starting ? t('Starte …') : t('Spiel starten')}
+        </button>
+      )}
+      {inLobby && isHost && <IssueList issues={checks.issues.filter((i) => i.level === 'error')} compact />}
+      {inLobby && me && <DeviceCheck gameId={game.id} minBattery={config.lobby.min_battery_percent} />}
       {inLobby && me && !isHost && (
         <button className="ghost block" style={{ marginTop: 8 }} onClick={() => run(async () => { await removeParticipant(me.participant_id); navigate('/'); })}>
           {t('Spiel verlassen')}
