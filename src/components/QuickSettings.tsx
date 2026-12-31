@@ -3,11 +3,13 @@ import type { ReactNode } from 'react';
 import { JOKER_TYPES, type GameConfig } from '../shared/config';
 import { QUICK_HELP, SETTING_HELP } from '../shared/help';
 import { optionLabel } from '../shared/schemaMeta';
-import { autoBlitzMinutes, blitzMinutes, recommendedQueries, withPingInterval } from '../shared/blitz';
+import { autoBlitzMinutes, blitzMinutes, withPingInterval } from '../shared/blitz';
 import { huntMinutes, timeLimits } from '../shared/timeRules';
 import Icon from './Icon';
 import Info from './Info';
 import { formatMinutes } from '../shared/format';
+import { recommendations, type Rec } from '../shared/recommend';
+import { Recommend } from './ui';
 import { t, lazy } from '../i18n';
 
 export const JOKER_LABELS: Record<string, string> = lazy({
@@ -62,11 +64,13 @@ export default function QuickSettings({ config, onChange }: Props) {
     onChange(next);
   }
 
+  const recs = recommendations(config);
+  const rec = (r: Rec) => ({ rec: r, onApply: () => onChange(r.apply(config)) });
   const firstJoker = j.types.length ? Math.min(...j.types.map((x) => x.after_minutes)) : 0;
 
   return (
     <div>
-      <Box title={t('Spieler und Hunter')} icon="👥" summary={t('{0} Spieler · {1} Hunter', { 0: config.roles.players_max, 1: config.roles.hunters_max })} info={SETTING_HELP.roles}>
+      <Box {...rec(recs.roles)} title={t('Spieler und Hunter')} icon="👥" summary={t('{0} Spieler · {1} Hunter', { 0: config.roles.players_max, 1: config.roles.hunters_max })} info={SETTING_HELP.roles}>
         <Stepper label={t('Spieler')} value={config.roles.players_max} min={1} max={100} onChange={(v) => set('roles', 'players_max', v)} />
         <Stepper label={t('Hunter')} value={config.roles.hunters_max} min={1} max={50} onChange={(v) => set('roles', 'hunters_max', v)} />
         <Choice
@@ -77,7 +81,7 @@ export default function QuickSettings({ config, onChange }: Props) {
         />
       </Box>
 
-      <Box title={t('Zeit')} icon="⏱️" summary={t('{0} Vorsprung + {1} Spielzeit', { 0: formatMinutes(config.start.head_start_minutes), 1: formatMinutes(g.duration_minutes) })} info={SETTING_HELP.times}>
+      <Box {...rec(recs.time)} title={t('Zeit')} icon="⏱️" summary={t('{0} Vorsprung + {1} Spielzeit', { 0: formatMinutes(config.start.head_start_minutes), 1: formatMinutes(g.duration_minutes) })} info={SETTING_HELP.times}>
         <Duration label={t('Spielzeit (nach dem Vorsprung)')} value={g.duration_minutes} min={15} max={20160} onChange={setDuration} />
         <Duration label={t('Vorsprung der Spieler')} value={config.start.head_start_minutes} min={0} max={600}
           onChange={(v) => set('start', 'head_start_minutes', v)} />
@@ -86,7 +90,7 @@ export default function QuickSettings({ config, onChange }: Props) {
           onChange={(v) => set('start', 'hunters_must_stay_in_hq', v)} />
       </Box>
 
-      <Box title={t('Pings')} icon="📍" summary={t('alle {0}', { 0: formatMinutes(config.ping.interval_minutes) })} info={SETTING_HELP.pings}>
+      <Box {...rec(recs.pings)} title={t('Pings')} icon="📍" summary={t('alle {0}', { 0: formatMinutes(config.ping.interval_minutes) })} info={SETTING_HELP.pings}>
         <Duration label={t('Ping alle')} value={config.ping.interval_minutes} min={1} max={lim('ping.interval_minutes', 720)}
           onChange={(v) => onChange(withPingInterval(config, v))} />
         <div className="muted small">{t('Sobald der Vorsprung vorbei ist, kommt sofort der erste Ping. Danach im eingestellten Abstand.')}</div>
@@ -94,7 +98,7 @@ export default function QuickSettings({ config, onChange }: Props) {
           onChange={(v) => set('ping', 'reveal_schedule_to_taskforce', v)} />
       </Box>
 
-      <Box title={t('Blitzjagd')} icon="⚡" summary={config.speedhunt.enabled ? t('{0} im Spiel · {1} Abfragen · max. {2}', { 0: config.speedhunt.quota_per_day[0] ?? 0, 1: config.speedhunt.queries, 2: formatMinutes(blitzMinutes(config)) }) : t('aus')} info={SETTING_HELP.speedhunt}>
+      <Box {...rec(recs.blitz)} title={t('Blitzjagd')} icon="⚡" summary={config.speedhunt.enabled ? t('{0} im Spiel · {1} Abfragen · max. {2}', { 0: config.speedhunt.quota_per_day[0] ?? 0, 1: config.speedhunt.queries, 2: formatMinutes(blitzMinutes(config)) }) : t('aus')} info={SETTING_HELP.speedhunt}>
         <Toggle label={t('Blitzjagden erlaubt')} value={config.speedhunt.enabled} onChange={(v) => set('speedhunt', 'enabled', v)} />
         {config.speedhunt.enabled && (
           <>
@@ -104,23 +108,12 @@ export default function QuickSettings({ config, onChange }: Props) {
               onChange={(v) => set('speedhunt', 'queries', v)} />
             <Duration label={t('Höchstdauer einer Blitzjagd')} value={blitzMinutes(config)} min={1} max={1440}
               onChange={(v) => set('speedhunt', 'max_minutes', v === autoBlitzMinutes(config.ping.interval_minutes) ? 0 : v)} />
-            <div className="row" style={{ gap: 8 }}>
-              <span className="muted small spacer">{t('Empfohlen bei Pings alle {0}: {1} Abfragen, höchstens {2}.', { 0: formatMinutes(config.ping.interval_minutes), 1: recommendedQueries(config.ping.interval_minutes), 2: formatMinutes(autoBlitzMinutes(config.ping.interval_minutes)) })}</span>
-              {(config.speedhunt.max_minutes !== 0 || config.speedhunt.queries !== recommendedQueries(config.ping.interval_minutes)) && (
-                <button type="button" className="small" onClick={() => {
-                  const next = structuredClone(config);
-                  next.speedhunt.max_minutes = 0;
-                  next.speedhunt.queries = recommendedQueries(config.ping.interval_minutes);
-                  onChange(next);
-                }}>{t('Übernehmen')}</button>
-              )}
-            </div>
             <div className="muted small">{t('Blitzjagden starten nur die Hunter. Ist die Zeit vorbei, verfallen die übrigen Abfragen.')}</div>
           </>
         )}
       </Box>
 
-      <Box title={t('Fangen und Gewinnen')} icon="🏁" summary={`${t('Code oder Bestätigung')}${config.exit.enabled ? t(' · mit Fluchtpunkt') : ''}`} info={SETTING_HELP.catch}>
+      <Box {...rec(recs.exit)} title={t('Fangen und Gewinnen')} icon="🏁" summary={`${t('Code oder Bestätigung')}${config.exit.enabled ? t(' · mit Fluchtpunkt') : ''}`} info={SETTING_HELP.catch}>
         <div className="field">
           <span>{t('Wie wird gefangen?')} <Hint label={t('Wie wird gefangen?')} /></span>
           <span className="muted small">{t('Der Hunter meldet den Fang, der Spieler bestätigt.')}</span>
@@ -137,7 +130,7 @@ export default function QuickSettings({ config, onChange }: Props) {
         )}
       </Box>
 
-      <Box title={t('Joker')} icon="🃏" summary={j.enabled && j.types.length ? t('{0} Joker · erster nach {1}', { 0: j.types.length, 1: formatMinutes(firstJoker) }) : t('aus')} info={SETTING_HELP.joker}>
+      <Box {...rec(recs.joker)} title={t('Joker')} icon="🃏" summary={j.enabled && j.types.length ? t('{0} Joker · erster nach {1}', { 0: j.types.length, 1: formatMinutes(firstJoker) }) : t('aus')} info={SETTING_HELP.joker}>
         <Toggle label={t('Joker im Spiel')} value={j.enabled} onChange={(v) => set('joker', 'enabled', v)} />
         {j.enabled && (
           <>
@@ -171,7 +164,7 @@ export default function QuickSettings({ config, onChange }: Props) {
         )}
       </Box>
 
-      <Box title={t('Fortbewegung')} icon="🚌" summary={[config.transport.motorized_allowed && t('ÖV/Taxi/Auto'), config.transport.bikes_allowed && t('Velo/Trottinett')].filter(Boolean).join(' · ') || t('nur zu Fuss')}>
+      <Box {...rec(recs.transport)} title={t('Fortbewegung')} icon="🚌" summary={[config.transport.motorized_allowed && t('ÖV/Taxi/Auto'), config.transport.bikes_allowed && t('Velo/Trottinett')].filter(Boolean).join(' · ') || t('nur zu Fuss')}>
         <Toggle label={t('ÖV, Taxi und Auto erlaubt')} value={config.transport.motorized_allowed} onChange={(v) => set('transport', 'motorized_allowed', v)} />
         <Toggle label={t('Velo und Trottinett erlaubt')} value={config.transport.bikes_allowed} onChange={(v) => set('transport', 'bikes_allowed', v)} />
         <div className="muted small">{t('Zu Fuss geht immer. Fahrten muss man nicht anmelden, und niemand wird dabei live gezeigt.')}</div>
@@ -180,8 +173,8 @@ export default function QuickSettings({ config, onChange }: Props) {
   );
 }
 
-function Box({ title, icon, summary, info, children }: {
-  title: string; icon: string; summary: string; info?: { title: string; text: string }; children: ReactNode;
+function Box({ title, icon, summary, info, children, rec, onApply }: {
+  title: string; icon: string; summary: string; info?: { title: string; text: string }; children: ReactNode; rec?: Rec; onApply?: () => void;
 }) {
   return (
     <details className="acc" data-guide={`q-${icon}`}>
@@ -191,9 +184,10 @@ function Box({ title, icon, summary, info, children }: {
           <span className="t">{title} {info && <Info title={info.title} text={info.text} />}</span>
           <span className="s" style={{ display: 'block' }}>{summary}</span>
         </span>
+        {rec && <span className={`rec-dot${rec.matches ? ' ok' : ''}`} title={rec.matches ? t('Wie empfohlen') : t('Anders als empfohlen')}><Icon name={rec.matches ? 'check' : 'target'} size={13} /></span>}
         <Icon name="chevron" className="chev" />
       </summary>
-      <div className="body">{children}</div>
+      <div className="body">{rec && <Recommend text={rec.text} done={rec.matches} onApply={onApply} />}{children}</div>
     </details>
   );
 }

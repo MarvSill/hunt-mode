@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { useAuth } from '../lib/auth';
@@ -14,6 +14,8 @@ import { t, locale } from '../i18n';
 
 const LIVE = ['vorsprung', 'laeuft', 'pausiert', 'finale'];
 const DONE = ['beendet', 'archiviert'];
+/** Laufende Spiele lassen sich nicht löschen (die Datenbank lehnt es ab). */
+const RUNNING = ['vorsprung', 'laeuft', 'pausiert', 'finale'];
 
 export default function HomePage() {
   const { profile } = useAuth();
@@ -78,6 +80,15 @@ export default function HomePage() {
   const forYou = invites.length + requests;
   // Schnell nochmal: die letzten vergangenen Spiele, jeder Name nur einmal.
   const recent = done.filter((g, i) => done.findIndex((x) => x.name === g.name) === i).slice(0, 6);
+
+  async function remove(g: Game) {
+    try {
+      await deleteGame(g.id);
+      setGames((list) => (list ?? []).filter((x) => x.id !== g.id));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
 
   return (
     <div className="app with-nav">
@@ -174,18 +185,11 @@ export default function HomePage() {
         </EmptyState>
       )}
       {!showOld && games && games.length > 0 && open.length === 0 && <p className="muted small" style={{ margin: '0 4px 8px' }}>{t('Gerade kein Spiel geplant.')}</p>}
-      {!showOld && open.length > 0 && <ListBox>{open.map((g) => <GameRow key={g.id} g={g} me={profile?.user_id} />)}</ListBox>}
+      {!showOld && open.length > 0 && <ListBox>{open.map((g) => <GameRow key={g.id} g={g} me={profile?.user_id} onDelete={RUNNING.includes(g.status) ? undefined : () => void remove(g)} />)}</ListBox>}
       {showOld && (
         <ListBox>
           {done.map((g) => (
-            <GameRow key={g.id} g={g} me={profile?.user_id} onDelete={async () => {
-              try {
-                await deleteGame(g.id);
-                setGames((list) => (list ?? []).filter((x) => x.id !== g.id));
-              } catch (e) {
-                setError(errorText(e));
-              }
-            }} />
+            <GameRow key={g.id} g={g} me={profile?.user_id} onDelete={() => void remove(g)} />
           ))}
         </ListBox>
       )}
@@ -220,6 +224,7 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
   return (
     <>
     {replay && <ReplayAsk gameId={g.id} name={g.name} onClose={() => setReplay(false)} />}
+    <SwipeReveal enabled={!!onDelete} onAction={() => setAsk(true)}>
     <Link to={`/spiel/${g.id}`} className="lrow">
       <span className="ri" style={{ background: 'var(--surface-2)', color: done ? 'var(--muted)' : 'var(--red-2)' }}><Icon name="map" size={19} /></span>
       <span className="spacer">
@@ -236,6 +241,54 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
       )}
       <span className="chev"><Icon name="chevron" size={19} /></span>
     </Link>
+    </SwipeReveal>
     </>
+  );
+}
+
+/**
+ * Zur Seite wischen (nach rechts oder links) zeigt dahinter „Löschen“, wie in Mail-Apps. Antippen von „Löschen“
+ * fragt noch einmal nach. Kurzes Antippen der Zeile öffnet sie wie bisher.
+ */
+function SwipeReveal({ enabled, onAction, children }: { enabled: boolean; onAction: () => void; children: ReactNode }) {
+  const W = 92;
+  const start = useRef<{ x: number; y: number; base: number; id: number } | null>(null);
+  const moved = useRef(false);
+  const [dx, setDx] = useState(0);
+  const [drag, setDrag] = useState(false);
+  if (!enabled) return <>{children}</>;
+  const side = dx > 0 ? 'left' : dx < 0 ? 'right' : null;
+  return (
+    <div className="swipe-reveal">
+      {side && (
+        <button type="button" className={`swipe-del ${side}`} style={{ width: Math.max(W, Math.abs(dx)) }} onClick={() => { setDx(0); onAction(); }}>
+          <Icon name="trash" size={20} /><span>{t('Löschen')}</span>
+        </button>
+      )}
+      <div className="swipe-front" style={{ transform: `translateX(${dx}px)`, transition: drag ? 'none' : 'transform .2s' }}
+        onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY, base: dx, id: e.pointerId }; moved.current = false; }}
+        onPointerMove={(e) => {
+          const s = start.current;
+          if (!s || s.id !== e.pointerId) return;
+          const x = e.clientX - s.x;
+          if (!moved.current && (Math.abs(x) < 10 || Math.abs(x) < Math.abs(e.clientY - s.y))) return;
+          moved.current = true;
+          setDrag(true);
+          setDx(Math.max(-W * 1.4, Math.min(W * 1.4, s.base + x)));
+        }}
+        onPointerUp={() => {
+          start.current = null;
+          setDrag(false);
+          setDx((v) => (Math.abs(v) > W / 2 ? Math.sign(v) * W : 0));
+        }}
+        onPointerCancel={() => { start.current = null; setDrag(false); setDx((v) => (Math.abs(v) > W / 2 ? Math.sign(v) * W : 0)); }}
+        onClickCapture={(e) => {
+          // Nach dem Wischen kein Öffnen; ist „Löschen“ sichtbar, schliesst ein Tippen die Zeile wieder.
+          if (moved.current || dx !== 0) { e.preventDefault(); e.stopPropagation(); moved.current = false; if (dx !== 0 && !drag) setDx(0); }
+        }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
