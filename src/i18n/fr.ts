@@ -1541,4 +1541,6 @@ export const fr: Record<string, string> = {
   "Symbole der Gefahrenzonen": "Symboles des zones dangereuses",
   "Spiel pausieren": "Mettre la partie en pause",
   "Spiel fortsetzen": "Reprendre la partie",
+  "Heute": "Aujourd’hui",
+  "Gestern": "Hier",
 };

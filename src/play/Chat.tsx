@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../lib/engine';
 import { db, errorText } from '../lib/supabase';
@@ -76,10 +76,20 @@ function useMe() {
   return me;
 }
 
+const dayOf = (at: string) => new Date(at).toDateString();
+/** „Heute“, „Gestern“ oder das Datum, wie über den Nachrichten bei WhatsApp. */
+function dayLabel(at: string) {
+  const d = new Date(at);
+  const today = new Date();
+  const y = new Date(); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return t('Heute');
+  if (d.toDateString() === y.toDateString()) return t('Gestern');
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+}
 const timeOf = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 /** Sprechblasen wie bei WhatsApp: eigene rechts, andere links mit Absender (nur beim ersten einer Folge), Uhrzeit in der Blase. */
-function Bubbles({ msgs, me, labelOf, onPick }: { msgs: Msg[]; me: string | null; labelOf?: (c: string) => string | null; onPick?: (c: string) => void }) {
+function Bubbles({ msgs, me, labelOf, onPick, days }: { msgs: Msg[]; me: string | null; labelOf?: (c: string) => string | null; onPick?: (c: string) => void; days?: boolean }) {
   return (
     <>
       {msgs.map((m, i) => {
@@ -87,13 +97,17 @@ function Bubbles({ msgs, me, labelOf, onPick }: { msgs: Msg[]; me: string | null
         const prev = msgs[i - 1];
         const first = !prev || prev.sender_id !== m.sender_id || prev.channel !== m.channel;
         const label = labelOf?.(m.channel);
+        const day = days && (!prev || dayOf(prev.at) !== dayOf(m.at));
         return (
-          <div key={m.id} className={`bubble${mine ? ' mine' : ''}${first ? ' first' : ''}`} onClick={onPick ? () => onPick(m.channel) : undefined}>
+          <Fragment key={m.id}>
+          {day && <div className="wa-day"><span>{dayLabel(m.at)}</span></div>}
+          <div className={`bubble${mine ? ' mine' : ''}${first ? ' first' : ''}`} onClick={onPick ? () => onPick(m.channel) : undefined}>
             {label && <div className="bubble-tag">{label}</div>}
             {!mine && first && <div className="bubble-from" style={{ color: personColor(m.sender_id ?? m.sender_name ?? '?') }}>{m.sender_name ?? '?'}</div>}
             <span className="bubble-text">{m.body}</span>
             <span className="bubble-time">{timeOf(m.at)}</span>
           </div>
+          </Fragment>
         );
       })}
     </>
@@ -173,7 +187,7 @@ export function MessageList({ filter, value, channel, onSend, height = '50dvh', 
  * Die Höhe folgt dem sichtbaren Bereich: geht die Tastatur auf, sitzt das Eingabefeld direkt darauf, und die neuesten
  * Nachrichten stehen gleich darüber.
  */
-function ChatScreen({ s, chan, hint, tabs, onBack }: { s: GameState; chan: ChatThread; hint: string; tabs: ReactNode; onBack: () => void }) {
+function ChatScreen({ s, chan, title, hint, avatar, onBack }: { s: GameState; chan: ChatThread; title: string; hint: string; avatar: ReactNode; onBack: () => void }) {
   const msgs = useMessages({ column: 'game_id', value: s.game.id }, chan.read, chan.id);
   const me = useMe();
   const box = useRef<HTMLDivElement>(null);
@@ -213,16 +227,19 @@ function ChatScreen({ s, chan, hint, tabs, onBack }: { s: GameState; chan: ChatT
 
   const labelOf = (c: string) => (c === 'spieler' && chan.id !== 'spieler' ? t('An alle Spieler') : null);
   return createPortal(
-    <div className={`chat-screen${kb ? ' kb' : ' with-tabs'}`} style={{ top: vp.top, height: kb ? vp.h : undefined }}>
-      <header className="chat-head tabs">
-        <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={onBack}><Icon name="back" size={20} /></button>
-        <div className="chat-tabs" role="tablist">{tabs}</div>
+    <div className={`chat-screen wa${kb ? ' kb' : ' with-tabs'}`} style={{ top: vp.top, height: kb ? vp.h : undefined }}>
+      <header className="wa-head">
+        <button type="button" className="wa-back" aria-label={t('Zurück')} onClick={onBack}><Icon name="back" size={22} /></button>
+        <span className="wa-av">{avatar}</span>
+        <div className="wa-title">
+          <div className="wa-name">{title}</div>
+          <div className="wa-sub"><Icon name="eye" size={12} /> {hint}</div>
+        </div>
       </header>
-      <div className="chat-hint"><Icon name="eye" size={13} /> {hint}</div>
-      <div ref={box} className="chat-msgs">
+      <div ref={box} className="chat-msgs wa-wall">
         <div className="chat-msgs-inner">
-          {msgs.length === 0 && <div className="chat-empty">{t('Noch keine Nachrichten. Schreib die erste!')}</div>}
-          <Bubbles msgs={msgs} me={me} labelOf={labelOf} />
+          {msgs.length === 0 && <div className="chat-empty"><span className="wa-note">{t('Noch keine Nachrichten. Schreib die erste!')}</span></div>}
+          <Bubbles msgs={msgs} me={me} labelOf={labelOf} days />
         </div>
       </div>
       {chan.write ? <Composer onSend={(b) => api.send(s.game.id, chan.id, b)} onFocus={() => setTimeout(toBottom, 300)} />
@@ -243,7 +260,7 @@ function saveRead(game: string, v: Record<string, number>) {
 
 /**
  * Chats wie bei WhatsApp: alle Chats untereinander (letzte Nachricht, Zeit, ungelesen). Antippen öffnet den Chat über
- * den ganzen Bildschirm, "‹" führt zurück zur Liste. Auch Spieler (nur ein Chat, mit den Huntern) sehen zuerst die Liste.
+ * den ganzen Bildschirm, "‹" führt zurück zur Liste. Spieler haben nur einen Chat (mit den Huntern) und sehen ihn direkt.
  */
 export default function Chat({ s, open: openProp, onOpen, onLeave }: { s: GameState; open?: string | null; onOpen?: (id: string | null) => void; onLeave?: () => void }) {
   const chans = channelsFor(s).filter((c) => c.id !== '*');
@@ -269,11 +286,11 @@ export default function Chat({ s, open: openProp, onOpen, onLeave }: { s: GameSt
     const msgs = last.filter((m) => inList(c, m));
     return { c, newest: msgs[0], unread: msgs.filter((m) => m.id > (read[c.id] ?? 0) && m.sender_id !== me).length };
   });
-  // Ohne Auswahl: der Kanal mit der neuesten Nachricht (sonst der erste).
-  const fallback = [...rows].sort((a, b) => (b.newest?.id ?? 0) - (a.newest?.id ?? 0))[0]?.c ?? null;
-  const cur = chans.find((c) => c.id === open) ?? fallback;
+  // Offen ist der gewählte Chat; Spieler haben nur einen und sehen ihn direkt.
+  const openChan = chans.find((c) => c.id === open) ?? (s.me.role === 'spieler' ? chans[0] : undefined);
   // Solange offen: alles in diesem Kanal als gelesen merken.
   useEffect(() => {
+    const cur = openChan;
     if (!cur) return;
     const top = last.filter((m) => inList(cur, m)).reduce((a, m) => Math.max(a, m.id), 0);
     if (top > (read[cur.id] ?? 0)) {
@@ -281,27 +298,52 @@ export default function Chat({ s, open: openProp, onOpen, onLeave }: { s: GameSt
       setRead(next);
       saveRead(s.game.id, next);
     }
-  }, [cur?.id, last]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openChan?.id, last]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!chans.length || !cur) return <div className="card muted">{t('Im Chat schreiben nur Spieler und Hunter. Wichtige Meldungen findest du unter „Meldungen“.')}</div>;
+  if (!chans.length) return <div className="card muted">{t('Im Chat schreiben nur Spieler und Hunter. Wichtige Meldungen findest du unter „Meldungen“.')}</div>;
 
-  const avatarOf = (c: ChatThread) => {
-    if (c.id === 'taskforce' || s.me.role === 'spieler') return <span className="chat-ico red"><Icon name="users" size={15} /></span>;
-    if (c.id === 'spieler') return <span className="chat-ico yellow"><Icon name="mega" size={15} /></span>;
+  const avatarOf = (c: ChatThread, size = 40) => {
     const p = s.participants.find((x) => `sp:${x.id}` === c.id);
-    return p ? <TagAvatar tag={p.tag ?? '?'} color={colorFor(s, p.id)} size={24} /> : null;
+    if (p && s.me.role !== 'spieler') return <TagAvatar tag={p.tag ?? '?'} color={colorFor(s, p.id)} size={size} />;
+    const yellow = c.id === 'spieler';
+    return <span className={`wa-ico ${yellow ? 'yellow' : 'red'}`} style={{ width: size, height: size }}><Icon name={yellow ? 'mega' : 'users'} size={Math.round(size * 0.48)} /></span>;
   };
-  const shortLabel = (c: ChatThread) => (c.id === 'taskforce' ? t('Hunter-Team') : c.id === 'spieler' ? t('An alle Spieler') : s.me.role === 'spieler' ? c.label : (s.participants.find((x) => `sp:${x.id}` === c.id)?.tag ?? c.label));
-  const tabs = rows.map(({ c, unread }) => (
-    <button key={c.id} type="button" role="tab" aria-selected={c.id === cur.id} className={`chat-tab${c.id === cur.id ? ' on' : ''}`} onClick={() => setOpen(c.id)}>
-      {avatarOf(c)}<span>{shortLabel(c)}</span>{unread > 0 && c.id !== cur.id && <span className="chat-unread">{unread}</span>}
-    </button>
-  ));
-
-  const hint = s.me.role === 'spieler'
+  const nameOf = (c: ChatThread) => (s.me.role === 'spieler' ? t('Hunter-Team') : c.id === 'taskforce' ? t('Hunter-Team') : c.id === 'spieler' ? t('An alle Spieler') : (s.participants.find((x) => `sp:${x.id}` === c.id)?.tag ?? c.label));
+  const hintOf = (c: ChatThread) => (s.me.role === 'spieler'
     ? t('Alle Hunter lesen mit')
-    : cur.id === 'taskforce' ? t('Nur das Hunter-Team liest mit')
-    : cur.id === 'spieler' ? t('Alle Spieler lesen mit')
-    : t('Dieser Spieler und alle Hunter lesen mit');
-  return <ChatScreen key={cur.id} s={s} chan={cur} hint={hint} tabs={tabs} onBack={() => (onLeave ? onLeave() : setOpen(null))} />;
+    : c.id === 'taskforce' ? t('Nur das Hunter-Team liest mit')
+    : c.id === 'spieler' ? t('Alle Spieler lesen mit')
+    : t('Dieser Spieler und alle Hunter lesen mit'));
+
+  // Hunter ohne offenen Chat: Liste aller Chats wie bei WhatsApp (feste Reihenfolge, damit beim Tippen nichts springt).
+  if (s.me.role !== 'spieler' && !chans.some((c) => c.id === open)) {
+    return (
+      <div className="wa-list">
+        <h2 className="wa-list-title">{t('Chats')}</h2>
+        <div className="wa-rows">
+          {rows.map(({ c, newest, unread }) => {
+            const who = newest ? (newest.sender_id === me ? t('Du') : (newest.sender_name ?? '?')) : null;
+            return (
+              <button key={c.id} type="button" className="wa-row" onClick={() => setOpen(c.id)}>
+                {avatarOf(c, 50)}
+                <span className="wa-row-main">
+                  <span className="wa-row-top">
+                    <span className="wa-row-name">{nameOf(c)}</span>
+                    {newest && <span className={`wa-row-time${unread > 0 ? ' new' : ''}`}>{timeOf(newest.at)}</span>}
+                  </span>
+                  <span className="wa-row-bottom">
+                    <span className="wa-row-last">{newest ? <><b>{who}:</b> {newest.body}</> : <i>{hintOf(c)}</i>}</span>
+                    {unread > 0 && <span className="chat-unread">{unread}</span>}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+  const cur = chans.find((c) => c.id === open) ?? chans[0];
+  return <ChatScreen key={cur.id} s={s} chan={cur} title={nameOf(cur)} hint={hintOf(cur)} avatar={avatarOf(cur, 40)}
+    onBack={() => (s.me.role === 'spieler' && onLeave ? onLeave() : setOpen(null))} />;
 }
