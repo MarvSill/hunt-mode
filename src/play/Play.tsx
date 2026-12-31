@@ -30,6 +30,7 @@ import HunterDraw from './HunterDraw';
 import Guide, { type GuideStep } from '../components/Guide';
 import { setMapSettings, useMapSettings } from '../lib/mapStyle';
 import { DeviceAlert, useOutsideVibration, useRadarAlarm } from './Alerts';
+import { emergencyText } from '../lib/emergency';
 
 /** Wie viele Pings je Spieler auf der Karte: 1 = nur der letzte, 0 = alle. Jeder wählt selbst (nur auf diesem Gerät). */
 function loadPingCount(): number {
@@ -202,8 +203,11 @@ export default function PlayPage() {
   const now = useNow(offsetMs);
   const role = s?.me.role;
   roleRef.current = role;
-  const tracking = !!s && role !== 'zuschauer' && !['beendet', 'archiviert'].includes(s.game.status)
+  // Handy-App: vor der ersten Standort-Abfrage ein deutlicher Hinweis, wofür der Standort (auch im Hintergrund) gebraucht wird (Pflicht bei Google Play).
+  const [bgOk, setBgOk] = useState(() => !isNative || (() => { try { return localStorage.getItem('hm-bg-consent') === '1'; } catch { return true; } })());
+  const wantsTracking = !!s && role !== 'zuschauer' && !['beendet', 'archiviert'].includes(s.game.status)
     && !(role === 'spieler' && ['gefangen', 'disqualifiziert', 'aufgegeben', 'verloren'].includes(s.me.state) && !s.game.config.catch.track_after_catch);
+  const tracking = wantsTracking && bgOk;
   const [kick, setKick] = useState(0);
   const [pingCount, setPingCountState] = useState(loadPingCount);
   const [pingCustom, setPingCustom] = useState(() => ![0, 1, 3].includes(loadPingCount()));
@@ -377,10 +381,10 @@ export default function PlayPage() {
   // Fluchtpunkt öffnet mit dem Ende der Spielzeit; danach läuft das Spiel bis alle da sind, höchstens bis deadline_at.
   const exitOpenAt = g.ends_at ? new Date(g.ends_at).getTime() : null;
   const finalEnd = g.deadline_at ?? g.ends_at;
-  const headline = g.paused ? (g.pause_kind === 'host' ? t('PAUSE') : g.pause_kind === 'sicherheit' ? t('WARTEN AUF ALLE') : t('UNTERBROCHEN: NOTFALL'))
+  const headline = ended ? t('Spiel beendet') : g.paused ? (g.pause_kind === 'host' ? t('PAUSE') : g.pause_kind === 'sicherheit' ? t('WARTEN AUF ALLE') : t('UNTERBROCHEN: NOTFALL'))
     : g.status === 'vorsprung' ? t('Jagd in {0}', { 0: countdown(g.hunt_start_at, now) })
     : g.status === 'finale' && exitOpenAt && now < exitOpenAt ? t('Fluchtpunkt öffnet in {0}', { 0: countdown(g.ends_at, now) })
-    : g.config.exit.enabled && exitOpenAt && now >= exitOpenAt ? t('Fluchtpunkt offen · Schluss in {0}', { 0: countdown(finalEnd, now) })
+    : g.config.exit.enabled && exitOpenAt && now >= exitOpenAt ? t('Fluchtpunkt noch {0} offen', { 0: countdown(finalEnd, now) })
     : ended ? t('Spiel beendet') : t('Ende in {0}', { 0: countdown(g.ends_at, now) });
 
   const myTag = s.participants.find((p) => p.id === s.me.id)?.tag;
@@ -406,6 +410,9 @@ export default function PlayPage() {
 
   return (
     <div className="app wide play">
+      {wantsTracking && !bgOk && (
+        <BackgroundDisclosure onOk={() => { try { localStorage.setItem('hm-bg-consent', '1'); } catch { /* egal */ } setBgOk(true); }} onLeave={() => navigate('/')} />
+      )}
       <div className="topbar play-top">
         <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={() => goBackRef.current()}><Icon name="back" size={20} /></button>
         <div className="play-who" data-guide="me">
@@ -414,7 +421,6 @@ export default function PlayPage() {
             : <span className="av" style={{ width: 36, height: 36 }}><Icon name="eye" size={18} /></span>}
           <div style={{ minWidth: 0 }}>
             <div className={`play-role ${role === 'spieler' ? 'spieler' : role === 'zuschauer' ? 'zuschauer' : 'hunter'}`}>{roleLabel}</div>
-            <div className="play-game">{g.name}{g.is_test ? t(' · Probelauf') : ''}{(g.phase_count ?? 0) > 1 && g.config.zone.shrink_every_minutes > 0 && t(' · Spielfeld-Stufe {0}/{1}', { 0: g.phase, 1: g.phase_count })}</div>
           </div>
         </div>
         <div className={`play-time${g.paused ? ' paused' : ''}`}>{headline}</div>
@@ -432,7 +438,7 @@ export default function PlayPage() {
             <span className="muted">{t('Das ganze Spiel wird sofort unterbrochen. Alle werden alarmiert, sehen deinen Standort und kommen helfen. Die Hunter sehen auch deinen Notfallkontakt. Bei einem Versehen kannst du den Notfall danach wieder beenden; dann geht das Spiel weiter.')}</span>
             <button className="danger block big" onClick={() => {
               setSosAsk(false);
-              void act(() => api.emergency(g.id, pos?.lat, pos?.lng), t('Notfall gemeldet. Bei Gefahr: 117 (Polizei) oder 112 anrufen.'));
+              void act(() => api.emergency(g.id, pos?.lat, pos?.lng), t('Notfall gemeldet. Bei Gefahr: {0} anrufen.', { 0: emergencyText() }));
             }}>{t('Ja, Notfall melden')}</button>
             <div className="muted small">{t('Bei Gefahr direkt anrufen:')}</div>
             <CallButtons />
@@ -766,6 +772,27 @@ export default function PlayPage() {
 
         </>
       )}
+    </div>
+  );
+}
+
+/** Deutlicher Hinweis vor der Standort-Erlaubnis in der Handy-App (Google Play verlangt ihn bei Standort im Hintergrund). */
+function BackgroundDisclosure({ onOk, onLeave }: { onOk: () => void; onLeave: () => void }) {
+  return (
+    <div className="sheet-bg" style={{ alignItems: 'center', padding: 16 }}>
+      <div className="card stack" role="dialog" aria-modal="true" style={{ maxWidth: 460, width: '100%', background: 'var(--surface)' }}>
+        <strong style={{ fontSize: 20 }}>📍 {t('Standort im Spiel')}</strong>
+        <span>{t('Hunt Mode erfasst deinen Standort während eines laufenden Spiels, auch wenn die App geschlossen oder der Bildschirm gesperrt ist.')}</span>
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          <li>{t('Wofür: Pings, Blitzjagden, Fangen, Spielfeld-Grenzen, SOS und die Wiederholung nach dem Spiel.')}</li>
+          <li>{t('Wer ihn sieht: nur die Mitspielenden, so wie es die Spielregeln vorsehen.')}</li>
+          <li>{t('Wann: nur während eines laufenden Spiels. Danach hört es sofort auf. Das Handy zeigt dabei immer eine Benachrichtigung.')}</li>
+          <li>{t('Die Wege werden 30 Tage nach Spielende gelöscht.')}</li>
+        </ul>
+        <span className="small muted">{t('Gleich fragt das Handy nach der Erlaubnis. Wähle „Immer erlauben“ bzw. „Beim Verwenden der App“ und danach „Immer“, damit das Spiel bei gesperrtem Bildschirm weiterläuft.')}</span>
+        <button type="button" className="primary" onClick={onOk}>{t('Verstanden, weiter')}</button>
+        <button type="button" className="ghost" onClick={onLeave}>{t('Nicht jetzt')}</button>
+      </div>
     </div>
   );
 }

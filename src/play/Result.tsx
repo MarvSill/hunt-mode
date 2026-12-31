@@ -7,6 +7,7 @@ import { api, clock, SOURCE_LABELS, STATE_LABELS, type GameState, type MapFeatur
 import { errorText } from '../lib/supabase';
 import { colorFor, nameOf, tagOf } from './common';
 import { t as tr, lazy } from '../i18n';
+import { formatMinutes } from '../shared/format';
 
 const REASONS: Record<string, string> = lazy({
   zeit_abgelaufen: 'Die Zeit ist abgelaufen.', alle_gefangen: 'Alle Spieler wurden gefangen.', alle_im_ziel_oder_gefangen: 'Alle sind am Fluchtpunkt oder gefangen.',
@@ -181,29 +182,28 @@ export default function Result({ s, zones }: { s: GameState; zones: MapFeature[]
       <div className="card stack" style={{ textAlign: 'center' }}>
         <div className="brand">{tr('Spielende')}</div>
         <h1 style={{ margin: 0 }}>{r?.reason === 'abgebrochen' ? tr('Spiel abgebrochen: keiner hat gewonnen')
-          : winners.size ? tr('Sieger: {0}', { 0: [...winners].map((w) => nameOf(s, w)).join(', ') }) : tr('Die Hunter gewinnen')}</h1>
+          : winners.size ? tr('Sieger: {0}', { 0: [...winners].map((w) => { const tag = tagOf(s, w); return tag ? `${nameOf(s, w)} (${tag})` : nameOf(s, w); }).join(', ') }) : tr('Die Hunter gewinnen')}</h1>
         <div className="muted">{REASONS[r?.reason ?? ''] ?? ''}</div>
-        {r && <div className="small">{r.hours} h · {r.catches} {tr('Fänge ·')} {r.speedhunts} {tr('Blitzjagden ·')} {r.pings} {tr('Pings')}</div>}
+        {r && <div className="small">{[formatMinutes(Math.round(Number(r.hours) * 60)), r.catches === 1 ? tr('1 Fang') : tr('{0} Fänge', { 0: r.catches }), r.speedhunts === 1 ? tr('1 Blitzjagd') : tr('{0} Blitzjagden', { 0: r.speedhunts }), r.pings === 1 ? tr('1 Ping') : tr('{0} Pings', { 0: r.pings })].join(' · ')}</div>}
         {next ? (
           <Link to={`/spiel/${next.id}`} className="button primary block big">▶ {tr('Nächstes Spiel „{0}“: zur Lobby', { 0: next.name })}</Link>
         ) : (
           <button type="button" className="primary" style={{ alignSelf: 'center' }} onClick={() => setReplayAsk(true)}>🔁 {tr('Nochmal spielen')}</button>
         )}
         {replayAsk && <ReplayAsk gameId={s.game.id} name={s.game.name} onClose={() => setReplayAsk(false)} />}
-        {s.game.config.win.prize && winners.size > 0 && <div className="badge green" style={{ alignSelf: 'center' }}>{tr('Preis:')} {s.game.config.win.prize}</div>}
       </div>
       <div className="card">
         <ul className="list">
           {players.map((p) => (
             <li key={p.id}>
               <span className="dot" style={{ background: colorFor(s, p.id) }} />
-              <span className="spacer">{p.tag ? <span className="tag">{p.tag}</span> : p.name}{km(p.id) && <span className="muted small"> · 👣 {km(p.id)}</span>}</span>
+              <span className="spacer">{p.tag ? <span className="tag">{p.tag}</span> : p.name}{km(p.id) && <span className="muted small"> 👣 {km(p.id)}</span>}</span>
               <span className={`badge${winners.has(p.id) ? ' green' : ''}`}>{winners.has(p.id) ? tr('Sieg') : r?.reason === 'abgebrochen' && ['aktiv', 'ausserhalb', 'notfall'].includes(p.state) ? tr('Abgebrochen') : STATE_LABELS[p.state] ?? p.state}</span>
               {r?.mode === 'punkte' && <span className="badge">{r.scores[p.id] ?? 0} P</span>}
             </li>
           ))}
           {s.participants.filter((p) => p.role === 'hunter').map((p) => (
-            <li key={p.id}><span className="dot" style={{ background: '#f85149' }} /><span className="spacer">{p.tag ? <span className="tag hunter">{p.tag}</span> : p.name}{km(p.id) && <span className="muted small"> · 👣 {km(p.id)}</span>}</span></li>
+            <li key={p.id}><span className="dot" style={{ background: '#f85149' }} /><span className="spacer">{p.tag ? <span className="tag hunter">{p.tag}</span> : p.name}{km(p.id) && <span className="muted small"> 👣 {km(p.id)}</span>}</span></li>
           ))}
         </ul>
       </div>

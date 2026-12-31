@@ -4,10 +4,12 @@ import { api } from '../lib/engine';
 import { db, errorText } from '../lib/supabase';
 import type { GameState } from '../lib/engine';
 import { t, locale } from '../i18n';
-import { personColor, TagAvatar } from '../components/ui';
+import { personColor, Sheet, TagAvatar } from '../components/ui';
+import { blockUser, reportMessage, useBlocked } from '../lib/blocks';
 import Icon from '../components/Icon';
 import { colorFor } from './common';
 import type { ReactNode } from 'react';
+import { emergencyText } from '../lib/emergency';
 
 interface Msg { id: number; channel: string; sender_id: string | null; sender_name: string | null; body: string; at: string }
 
@@ -89,9 +91,25 @@ function dayLabel(at: string) {
 const timeOf = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 /** Sprechblasen wie bei WhatsApp: eigene rechts, andere links mit Absender (nur beim ersten einer Folge), Uhrzeit in der Blase. */
-function Bubbles({ msgs, me, labelOf, onPick, days }: { msgs: Msg[]; me: string | null; labelOf?: (c: string) => string | null; onPick?: (c: string) => void; days?: boolean }) {
+function Bubbles({ msgs: all, me, labelOf, onPick, days }: { msgs: Msg[]; me: string | null; labelOf?: (c: string) => string | null; onPick?: (c: string) => void; days?: boolean }) {
+  const blocked = useBlocked();
+  const msgs = blocked.size ? all.filter((m) => !m.sender_id || !blocked.has(m.sender_id)) : all;
+  const [menu, setMenu] = useState<Msg | null>(null);
+  const press = useRef<{ t: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
+  // Lange drücken auf eine fremde Nachricht: Melden oder Blockieren.
+  const hold = (m: Msg) => ({
+    onPointerDown: () => {
+      if (m.sender_id === me || !m.sender_id) return;
+      press.current = { fired: false, t: setTimeout(() => { if (press.current) press.current.fired = true; setMenu(m); }, 550) };
+    },
+    onPointerUp: () => { if (press.current) clearTimeout(press.current.t); },
+    onPointerLeave: () => { if (press.current) clearTimeout(press.current.t); },
+    onPointerMove: () => { if (press.current) clearTimeout(press.current.t); },
+    onContextMenu: (e: React.MouseEvent) => { if (m.sender_id !== me && m.sender_id) { e.preventDefault(); setMenu(m); } },
+  });
   return (
     <>
+      {menu && <MessageMenu m={menu} onClose={() => setMenu(null)} />}
       {msgs.map((m, i) => {
         const mine = m.sender_id === me;
         const prev = msgs[i - 1];
@@ -101,7 +119,8 @@ function Bubbles({ msgs, me, labelOf, onPick, days }: { msgs: Msg[]; me: string 
         return (
           <Fragment key={m.id}>
           {day && <div className="wa-day"><span>{dayLabel(m.at)}</span></div>}
-          <div className={`bubble${mine ? ' mine' : ''}${first ? ' first' : ''}`} onClick={onPick ? () => onPick(m.channel) : undefined}>
+          <div className={`bubble${mine ? ' mine' : ''}${first ? ' first' : ''}`} {...hold(m)}
+            onClick={onPick ? () => { if (press.current?.fired) { press.current = null; return; } onPick(m.channel); } : undefined}>
             {label && <div className="bubble-tag">{label}</div>}
             {!mine && first && <div className="bubble-from" style={{ color: personColor(m.sender_id ?? m.sender_name ?? '?') }}>{m.sender_name ?? '?'}</div>}
             <span className="bubble-text">{m.body}</span>
@@ -111,6 +130,63 @@ function Bubbles({ msgs, me, labelOf, onPick, days }: { msgs: Msg[]; me: string 
         );
       })}
     </>
+  );
+}
+
+const REPORT_REASONS = ['Beleidigung', 'Belästigung', 'Drohung oder Gefahr', 'Spam', 'Anderes'];
+
+/** Fenster nach langem Drücken: Nachricht melden und/oder die Person blockieren. */
+function MessageMenu({ m, onClose }: { m: Msg; onClose: () => void }) {
+  const [mode, setMode] = useState<'menu' | 'report' | 'block'>('menu');
+  const [reason, setReason] = useState(REPORT_REASONS[0]);
+  const [note, setNote] = useState('');
+  const [alsoBlock, setAlsoBlock] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const who = m.sender_name ?? '?';
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true); setErr(null);
+    try { await fn(); setDone(ok); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <Sheet open onClose={onClose} title={t('Nachricht von {0}', { 0: who })}>
+      <div className="stack">
+        <div className="bubble" style={{ alignSelf: 'stretch', maxWidth: 'none' }}><span className="bubble-text">{m.body}</span></div>
+        {err && <div className="notice error">{err}</div>}
+        {done ? (
+          <>
+            <div className="notice success">{done}</div>
+            <button type="button" className="primary" onClick={onClose}>{t('Fertig')}</button>
+          </>
+        ) : mode === 'menu' ? (
+          <>
+            <button type="button" onClick={() => setMode('report')}><Icon name="flag" size={18} /> {t('Nachricht melden')}</button>
+            <button type="button" className="danger" onClick={() => setMode('block')}><Icon name="block" size={18} /> {t('{0} blockieren', { 0: who })}</button>
+            <button type="button" className="ghost" onClick={onClose}>{t('Abbrechen')}</button>
+          </>
+        ) : mode === 'report' ? (
+          <>
+            <div className="small muted">{t('Warum meldest du diese Nachricht? Die Meldung geht an den Betreiber der App, nicht an die Person.')}</div>
+            <div className="chips-wrap">
+              {REPORT_REASONS.map((r) => <button key={r} type="button" className={`chip${reason === r ? ' on' : ''}`} onClick={() => setReason(r)}>{t(r)}</button>)}
+            </div>
+            <label className="field">{t('Bemerkung (freiwillig)')}<textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            <label className="check"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} /> {t('{0} auch blockieren', { 0: who })}</label>
+            <div className="small muted">{t('Bei Gefahr: SOS drücken oder {0} anrufen.', { 0: emergencyText() })}</div>
+            <button type="button" className="primary" disabled={busy} onClick={() => run(() => reportMessage(m.id, reason, note, alsoBlock, m.sender_id), t('Danke, die Nachricht wurde gemeldet.'))}>{t('Melden')}</button>
+            <button type="button" className="ghost" onClick={() => setMode('menu')}>{t('Zurück')}</button>
+          </>
+        ) : (
+          <>
+            <div className="small muted">{t('Du siehst keine Nachrichten mehr von dieser Person, auch nicht in anderen Spielen und Gruppen. Eine Freundschaft wird beendet, und sie kann dir keine Anfrage mehr schicken. Sie erfährt nichts davon. Aufheben kannst du das im Profil unter „Blockierte Personen“.')}</div>
+            <div className="small muted">{t('Achtung: Im Spiel verpasst du dann auch Hinweise dieser Person.')}</div>
+            <button type="button" className="danger" disabled={busy || !m.sender_id} onClick={() => run(() => blockUser(m.sender_id!), t('{0} ist blockiert.', { 0: who }))}>{t('Blockieren')}</button>
+            <button type="button" className="ghost" onClick={() => setMode('menu')}>{t('Zurück')}</button>
+          </>
+        )}
+      </div>
+    </Sheet>
   );
 }
 

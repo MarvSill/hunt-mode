@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import ConfigEditor from '../components/ConfigEditor';
 import Guide, { type GuideStep } from '../components/Guide';
 import ExtraRules from '../components/ExtraRules';
@@ -13,19 +13,17 @@ import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config
 import { useAuth } from '../lib/auth';
 import { deleteTemplate, listTemplates, saveTemplate, type Template } from '../lib/games';
 import { formatMinutes } from '../shared/format';
-import { PRESETS, configFromPreset } from '../shared/presets';
+import { configFromPreset } from '../shared/presets';
 import { validateConfig } from '../shared/validation';
+import { fitTimes } from '../shared/timeRules';
 import { t, lazy } from '../i18n';
 import { Recommend } from '../components/ui';
-import { applyAll, recommendations } from '../shared/recommend';
+import { applyAll, recDuration, recommendations, recSplit } from '../shared/recommend';
 
-const PRESET_ART: Record<string, string> = {
-  schnell_90min: '⚡',
-  stadtabend_3h: '🌆',
-  wochenende_24h: '🏕️',
-};
 /** Kurze Spiele zuerst: die meisten Gruppen fangen klein an. */
 const ORDER = ['schnell_90min', 'stadtabend_3h', 'wochenende_24h'];
+/** Schnellwahl der Spielzeit; jede andere Zeit mit − / +. */
+const QUICK_TIMES = [30, 60, 90, 120, 180, 240, 360, 1440];
 
 function presetConfig(id: string): GameConfig {
   const c = configFromPreset(id);
@@ -37,14 +35,9 @@ function presetConfig(id: string): GameConfig {
 const GUIDE: GuideStep[] = lazy([
   { title: 'Hallo! Ich helfe dir beim Erstellen', text: 'Ich gehe mit dir jeden Punkt durch. Du kannst mich jederzeit schliessen und über "?" oben rechts wieder öffnen.' },
   { target: 'name', title: 'Name', text: 'Gib dem Spiel einen Namen, z. B. den Ort. Den sehen alle, die mitspielen.' },
-  { target: 'presets', title: 'Spielart', text: 'Wähle eine Vorlage. Sie stellt alle Regeln passend ein. Für das erste Spiel ist "Stadtabend 3 h" ideal. Du musst danach nichts mehr ändern.' },
-  { target: 'q-👥', title: 'Spieler und Hunter', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Ein Hunter auf drei bis vier Spieler ist ein guter Anfang.' },
-  { target: 'q-⏱️', title: 'Zeit', text: 'Wie lange das Spiel dauert und wie viel Vorsprung die Spieler haben. Der Vorsprung gehört zur Spielzeit.' },
-  { target: 'q-📍', title: 'Pings', text: 'Wie oft die Hunter sehen, wo jeder Spieler gerade ist (nur diesen Moment, nicht live). Kürzer = schwerer für die Spieler.' },
-  { target: 'q-⚡', title: 'Blitzjagd', text: 'Die Hunter können ein paar Mal einen Spieler mehrmals kurz hintereinander orten. Hier stellst du ein, wie oft.' },
-  { target: 'q-🏁', title: 'Fangen und Gewinnen', text: 'Mit Fluchtpunkt müssen die Spieler am Schluss zu einem Ziel. Ohne Fluchtpunkt gewinnt, wer bis zum Ende frei bleibt.' },
-  { target: 'q-🃏', title: 'Joker', text: 'Hilfen für die Spieler, die nach einer Zeit frei werden. Du kannst sie auch ausschalten.' },
-  { target: 'q-🚌', title: 'Fortbewegung', text: 'Dürfen die Spieler Bus, Tram, Velo oder Trottinett nutzen? Erlaubt oder verboten.' },
+  { target: 'people', title: 'Wie viele seid ihr?', text: 'Wie viele verstecken sich (Spieler), wie viele jagen (Hunter)? Du kannst es später noch ändern.' },
+  { target: 'time', title: 'Wie viel Zeit habt ihr?', text: 'Wähle eine Zeit oder stelle sie mit − und + ein. Alles andere stellt die App passend ein. Du musst danach nichts mehr ändern.' },
+  { target: 'summary', title: 'So spielt ihr', text: 'Hier steht in einfachen Sätzen, wie euer Spiel läuft. Alles ist passend eingestellt. Wer will, ändert es unter „Regeln anpassen“.' },
   { target: 'issues', title: 'Prüfung', text: 'Passt etwas nicht zusammen, steht es hier. Rot muss behoben werden, Gelb ist nur ein Hinweis.' },
   { target: 'create', title: 'Weiter zur Karte', text: 'Tippe hier. Danach zeichnest du das Spielfeld und setzt den Startpunkt. Erst dann bekommst du den Code für deine Freunde.' },
 ]);
@@ -61,6 +54,11 @@ export default function NewGamePage() {
   const [params] = useSearchParams();
   const fromGame = params.get('von');
   const [name, setName] = useState('');
+  /** Erstellen in kurzen Schritten: 1 Name, 2 Personen, 3 Zeit, 4 So spielt ihr, 5 Karte (eigene Seite). */
+  const [step, setStep] = useState(1);
+  /** Zeit selbst gewählt? Sonst schlägt Schritt 3 die passende Zeit vor (30 min pro Spieler). */
+  const timeTouched = useRef(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [presetId, setPresetId] = useState('stadtabend_3h');
   const [baseline, setBaseline] = useState(() => presetConfig('stadtabend_3h'));
   const [config, setConfig] = useState(baseline);
@@ -139,13 +137,36 @@ export default function NewGamePage() {
   );
   const changed = useMemo(() => diffConfig(baseline, result.config).length > 0, [baseline, result.config]);
 
-  function pickPreset(id: string) {
+
+  /**
+   * Zeit gewählt: Grundlage ist die Vorlage mit der ähnlichsten Dauer, dazu die Empfehlungen für diese Dauer
+   * (Vorsprung, Pings, Blitzjagden, Fluchtpunkt, Joker, Fortbewegung). Spieler und Hunter bleiben, wie eingegeben.
+   */
+  function setDuration(min: number) {
     touched.current = true;
     setOrigin(null);
-    const c = presetConfig(id);
-    setPresetId(id);
-    setBaseline(c);
-    setConfig(c);
+    const best = ORDER.reduce((b, id) => {
+      const d = (x: string) => Math.abs(Math.log(presetConfig(x).game.duration_minutes / min));
+      return d(id) < d(b) ? id : b;
+    }, ORDER[0]);
+    let next = structuredClone(presetConfig(best));
+    next.roles.players_max = config.roles.players_max;
+    next.roles.hunters_max = config.roles.hunters_max;
+    next.game.duration_minutes = min;
+    next.game.day_length_minutes = Math.min(1440, min);
+    for (const k of ['time', 'pings', 'blitz', 'exit', 'joker', 'transport'] as const) next = recommendations(next)[k].apply(next);
+    const fitted = fitTimes(next).config;
+    setPresetId(presetConfig(best).game.duration_minutes === min ? best : 'eigenes');
+    setBaseline(fitted);
+    setConfig(fitted);
+  }
+
+  function setPeople(players: number, hunters: number) {
+    touched.current = true;
+    const next = structuredClone(config);
+    next.roles.players_max = Math.max(1, Math.min(100, players));
+    next.roles.hunters_max = Math.max(1, Math.min(50, hunters));
+    setConfig(next);
   }
 
   function edit(next: GameConfig) {
@@ -194,131 +215,148 @@ export default function NewGamePage() {
   const recOk = Object.values(recs).filter((r) => r.matches).length;
   const recAll = Object.keys(recs).length;
   const errors = result.issues.filter((i) => i.level === 'error').length;
-  const doneName = !!name.trim();
-  /** Checkliste oben: was schon erledigt ist und was noch fehlt. */
-  const progress: { label: string; done: boolean; sub: string }[] = [
-    { label: t('Name'), done: doneName, sub: doneName ? name.trim() : t('fehlt') },
-    { label: t('Spielart'), done: true, sub: presetId === 'eigenes' ? t('Eigenes Spiel') : t(PRESETS.find((x) => x.id === presetId)?.name ?? '') },
-    { label: t('Anpassen'), done: recOk === recAll, sub: t('{0}/{1} empfohlen', { 0: recOk, 1: recAll }) },
-    { label: t('Prüfung'), done: errors === 0, sub: errors ? t('{0} Fehler', { 0: errors }) : t('in Ordnung') },
-  ];
-  const todo = !doneName ? t('Noch zu tun: einen Namen eingeben.')
-    : errors ? t('Noch zu tun: die rot markierten Punkte bei der Prüfung beheben.')
-    : t('Alles bereit. Als Nächstes zeichnest du die Karte.');
-  const num = (n: number, done: boolean) => <span className={`n${done ? ' ok' : ''}`}>{done ? <Icon name="check" size={15} /> : n}</span>;
-  const presets = ORDER.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is (typeof PRESETS)[number] => !!p);
   const c = result.config;
+  const go = (n: number) => {
+    if (n === 3 && step === 2 && !timeTouched.current && !origin) setDuration(recDuration(config.roles.players_max));
+    setStep(n);
+    window.scrollTo(0, 0);
+  };
+  const back = () => (step > 1 ? go(step - 1) : navigate('/'));
+  /** Die Regeln in einfachen Sätzen (Schritt 3). */
+  const joker = c.joker.enabled ? c.joker.types.length : 0;
+  const blitz = c.speedhunt.enabled ? (c.speedhunt.quota_per_day[0] ?? 0) : 0;
+  const lines: [string, string, ReactNode][] = [
+    ['users', '#60a5fa', <>{t('{0} Spieler verstecken sich, {1} Hunter jagen', { 0: c.roles.players_max, 1: c.roles.hunters_max })}</>],
+    ['clock', '#f5b83d', <>{t('{0}, Spieler haben {1} Vorsprung', { 0: formatMinutes(c.game.duration_minutes), 1: formatMinutes(c.start.head_start_minutes) })}</>],
+    ['pin', '#ff7a45', <>{t('Alle {0} sehen die Hunter, wo ihr seid', { 0: formatMinutes(c.ping.interval_minutes) })}</>],
+    ['bolt', '#c084fc', <>{blitz ? t('Hunter haben {0} Blitzjagden', { 0: blitz }) : t('Ohne Blitzjagd')}</>],
+    ['joker', '#f472b6', <>{joker ? t('Spieler bekommen {0} Joker', { 0: joker }) : t('Ohne Joker')}</>],
+    ['flag', '#34d399', <>{c.exit.enabled ? t('Am Schluss zum Fluchtpunkt rennen') : t('Wer am Ende frei ist, gewinnt')}</>],
+  ];
 
   return (
-    <div className="app">
-      <div className="topbar">
-        <Link to="/" className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>
-        <h1>{t('Neues Spiel')}</h1>
-        <button type="button" className="ghost icon-btn" aria-label={t('Helfer')} onClick={() => setGuide(true)}><Icon name="help" /></button>
+    <div className="app wiz-page">
+      <div className="topbar wiz-top">
+        <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={back}><Icon name="back" /></button>
+        <h1>{t('Neues Spiel · {0} von {1}', { 0: step, 1: 5 })}</h1>
+        <button type="button" className="iconbtn" aria-label={t('Helfer')} onClick={() => setGuide(true)}><Icon name="help" /></button>
       </div>
+      <div className="wiz-prog">{[1, 2, 3, 4, 5].map((k) => <i key={k} className={k < step ? 'ok' : k === step ? 'on' : ''} />)}</div>
       {guide && <Guide steps={GUIDE} onClose={closeGuide} />}
 
-      <div className="card create-progress">
-        <div className="cp-head"><strong>{t('Deine Checkliste')}</strong><span className="muted small">{t('{0} von {1} erledigt', { 0: progress.filter((x) => x.done).length, 1: progress.length })}</span></div>
-        <div className="cp-steps">
-          {progress.map((x, k) => (
-            <div key={x.label} className={`cp-step${x.done ? ' ok' : ''}`}>
-              <b>{x.done ? <Icon name="check" size={15} /> : k + 1}</b>
-              <span>{x.label}</span>
-              <small>{x.sub}</small>
-            </div>
-          ))}
-        </div>
-        <div className={`cp-todo${!doneName || errors ? '' : ' ok'}`}>{todo}</div>
-      </div>
-
-      <form onSubmit={submit}>
-        <div className="step-head">{num(1, doneName)}<h2>{t('Wie heisst euer Spiel?')}</h2></div>
-        <label className="field" data-guide="name">
-          <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. Zürich Altstadt')} aria-label={t('Name des Spiels')} />
-        </label>
-        <Recommend text={t('Den Ort als Namen, z. B. „Zürich Altstadt“. So wissen alle gleich, wo gespielt wird.')} done={doneName} />
-
-        <div className="step-head">{num(2, true)}<h2>{t('Spielart wählen')}</h2></div>
-        <Recommend text={t('Fürs erste Spiel „Stadtabend 3 h“. Die Vorlage stellt alles passend ein, du musst danach nichts mehr ändern.')} done={presetId === 'stadtabend_3h' && !changed} onApply={() => pickPreset('stadtabend_3h')} />
-        <div className="preset-grid" data-guide="presets">
-          {presets.map((p) => {
-            const pc = presetConfig(p.id);
-            return (
-              <button type="button" key={p.id} className={`preset-card${p.id === presetId ? ' on' : ''}`} aria-pressed={p.id === presetId} onClick={() => pickPreset(p.id)}>
-                <span className="emoji" aria-hidden="true">{PRESET_ART[p.id] ?? '🎯'}</span>
-                <strong>{t(p.name)}</strong>
-                <span className="muted">{t(p.description)}</span>
-                <span className="facts">
-                  <span>{formatMinutes(pc.game.duration_minutes)}</span>
-                  <span>{p.suggested.players + p.suggested.hunters} {t('Pers.')}</span>
-                </span>
-              </button>
-            );
-          })}
-          {templates.map((tp) => {
-            const tc = parseConfig(tp.config_json);
-            return (
-              <div key={tp.id} className="preset-card" role="button" tabIndex={0} onClick={() => pickTemplate(tp)}
-                onKeyDown={(e) => { if (e.key === 'Enter') pickTemplate(tp); }}>
-                <span className="emoji" aria-hidden="true">⭐</span>
-                <strong>{tp.name}</strong>
-                <span className="muted">{t('Deine gespeicherte Variante')}</span>
-                <span className="facts">
-                  <span>{formatMinutes(tc.game.duration_minutes)}</span>
-                  <span>{tc.roles.players_max + tc.roles.hunters_max} {t('Pers.')}</span>
-                  <button type="button" className="ghost small" aria-label={t('Variante löschen')} style={{ marginLeft: 'auto', minHeight: 0, padding: '2px 6px' }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!window.confirm(t('Variante „{0}“ löschen?', { 0: tp.name }))) return;
-                      void deleteTemplate(tp.id).then(() => setTemplates((l) => l.filter((x) => x.id !== tp.id)), (er) => setSaveMsg(errorText(er)));
-                    }}>🗑</button>
-                </span>
-              </div>
-            );
-          })}
-          <button type="button" className={`preset-card${presetId === 'eigenes' ? ' on' : ''}`} aria-pressed={presetId === 'eigenes'} onClick={() => setPresetId('eigenes')}>
-            <span className="emoji" aria-hidden="true">✏️</span>
-            <strong>{t('Eigenes Spiel')}</strong>
-            <span className="muted">{t('Alles selbst einstellen. Es gelten genau deine Einstellungen unten.')}</span>
-            <span className="facts">
-              <span>{formatMinutes(c.game.duration_minutes)}</span>
-              <span>{c.roles.players_max + c.roles.hunters_max} {t('Pers.')}</span>
-            </span>
-          </button>
-        </div>
-        {origin && (
-          <div className="notice small" style={{ marginTop: 8 }}>
-            {fromGame ? t('Gleiche Einstellungen wie im Spiel „{0}“. Du kannst sie unten noch anpassen.', { 0: origin })
-              : t('Übernommen vom letzten Spiel „{0}“. Tippe eine Vorlage an, um neu zu beginnen.', { 0: origin })}
-            {fromGame && (
-              <label className="check" style={{ marginTop: 8 }}>
-                <input type="checkbox" checked={copyMap} onChange={(e) => setCopyMap(e.target.checked)} />
-                <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Gefahrenzonen, Startpunkt und Fluchtpunkte wie im Spiel „{0}“. Du kannst sie danach noch ändern.', { 0: origin })}</span></span>
-              </label>
-            )}
-            {fromGame && (
-              <label className="check" style={{ marginTop: 8 }}>
-                <input type="checkbox" checked={samePeople} onChange={(e) => setSamePeople(e.target.checked)} />
-                <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder im Spiel, mit ihrer Rolle. Niemand muss neu beitreten.', { 0: origin })}</span></span>
-              </label>
-            )}
+      <form onSubmit={step === 4 ? submit : (e) => { e.preventDefault(); if (step === 1 && name.trim()) go(2); else if (step === 2 || step === 3) go(step + 1); }}>
+        {step === 1 && (
+          <div className="wiz">
+            <h2 className="wiz-q">{t('Wie heisst euer Spiel?')}</h2>
+            <p className="wiz-s">{t('Am besten der Ort, z. B. „Zürich Altstadt“. So wissen alle, wo gespielt wird.')}</p>
+            <label className="field" data-guide="name">
+              <input className="wiz-input" required autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. Zürich Altstadt')} aria-label={t('Name des Spiels')} />
+            </label>
+            <div className="wiz-foot"><button className="primary block big" disabled={!name.trim()}>{t('Weiter')} <Icon name="chevron" /></button></div>
           </div>
         )}
-        {presetId === 'eigenes' && <div className="muted small" style={{ marginTop: 8 }}>{t('Eigenes Spiel: Es gelten deine Einstellungen unter „Anpassen“. Tippe eine Vorlage an, um wieder mit ihr zu beginnen.')}</div>}
-        <div className="summary-line" style={{ marginTop: 12 }}>
-          <span>⏱️ {formatMinutes(c.game.duration_minutes)}</span>
-          <span>👥 {c.roles.players_max} {t('Spieler ·')} {c.roles.hunters_max} {t('Hunter')}</span>
-          <span>{t('📍 Ping alle')} {formatMinutes(c.ping.interval_minutes)}</span>
-          <span>⚡ {c.speedhunt.enabled ? t('{0} Blitzjagden', { 0: c.speedhunt.quota_per_day[0] ?? 0 }) : t('ohne Blitzjagd')}</span>
-          {c.joker.enabled && <span>{t('🃏 Joker')}</span>}
-          {c.exit.enabled && <span>{t('🏁 Fluchtpunkt')}</span>}
-          {presetId === 'eigenes' && <span style={{ borderColor: 'var(--yellow)', color: 'var(--yellow)' }}>{t('✏️ eigenes Spiel')}</span>}
-        </div>
 
-        <div className="step-head">{num(3, recOk === recAll)}<h2>{t('Anpassen')} <span className="muted small" style={{ fontWeight: 400 }}>{t('(freiwillig)')}</span></h2></div>
-        <div data-guide="adjust">
-          <Recommend text={t('{0} von {1} Einstellungen sind wie empfohlen. Die Empfehlungen passen zur Spieldauer und zur Zahl der Spieler.', { 0: recOk, 1: recAll })} done={recOk === recAll} onApply={() => edit(applyAll(c))} label={t('Alle übernehmen')} />
+        {step === 2 && (
+          <div className="wiz">
+            <h2 className="wiz-q">{t('Wie viele seid ihr?')}</h2>
+            <p className="wiz-s">{t('Spieler verstecken sich, Hunter jagen sie.')}</p>
+            <div className="wiz-opts" data-guide="people">
+              <Counter icon="👥" label={t('Zusammen')} sub={t('alle, die mitspielen')} value={c.roles.players_max + c.roles.hunters_max} min={2} max={150}
+                onChange={(v) => { const r = recSplit(v); setPeople(r.players, r.hunters); }} />
+              <Counter icon="🏃" label={t('Spieler')} sub={t('verstecken sich')} value={c.roles.players_max} min={1} max={100} onChange={(v) => setPeople(v, c.roles.hunters_max)} />
+              <Counter icon="🎯" label={t('Hunter')} sub={t('jagen als Team')} value={c.roles.hunters_max} min={1} max={50} onChange={(v) => setPeople(c.roles.players_max, v)} />
+            </div>
+            <p className="muted small" style={{ margin: '12px 4px 0' }}>{t('Bei „Zusammen“ teilt die App passend auf: bei wenigen Leuten mehr Hunter, ab 6 etwa halb-halb. Spieler und Hunter kannst du danach noch einzeln ändern.')}</p>
+            <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="wiz">
+            <h2 className="wiz-q">{t('Wie viel Zeit habt ihr?')}</h2>
+            <p className="wiz-s">{t('Wie lange gejagt wird, nach dem Vorsprung. Den Rest stellen wir passend ein: Pings, Blitzjagden, Joker.')}</p>
+            <div data-guide="time">
+              <div className="time-chips">
+                {QUICK_TIMES.map((m) => (
+                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => { timeTouched.current = true; setDuration(m); }}>
+                    {m === 1440 || m < 60 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
+                  </button>
+                ))}
+              </div>
+              <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) && !origin ? ' on' : ''}`}>
+                <span className="spacer"><span className="t">{t('Andere Zeit')}</span><span className="s">{t('Mit − und + selbst einstellen')}</span></span>
+                <span className="own-dur">
+                  <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, -1)); }}><Icon name="minus" size={20} /></button>
+                  <strong>{formatMinutes(c.game.duration_minutes)}</strong>
+                  <button type="button" className="iconbtn" aria-label={t('Länger')} disabled={c.game.duration_minutes >= 20160} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, 1)); }}><Icon name="plus" size={20} /></button>
+                </span>
+              </div>
+            </div>
+            <p className="muted small" style={{ margin: '10px 4px 0' }}>{t('Für {0} Spieler passen etwa {1} (30 min pro Spieler). Mehr Hunter machen das Spielfeld grösser, nicht das Spiel länger.', { 0: c.roles.players_max, 1: formatMinutes(recDuration(c.roles.players_max)) })}</p>
+            {(templates.length > 0 || origin) && (
+              <>
+                <div className="section-title" style={{ marginTop: 18 }}>{t('Oder wie gespeichert')}</div>
+                <div className="wiz-opts">
+                  {origin && (
+                    <div className="wiz-opt on">
+                      <span className="wiz-ic" aria-hidden="true">🔁</span>
+                      <span className="spacer"><span className="t">{t('Wie „{0}“', { 0: origin })}</span><span className="s">{formatMinutes(c.game.duration_minutes)} · {t('{0} Personen', { 0: c.roles.players_max + c.roles.hunters_max })}</span></span>
+                      <span className="wiz-rad on" />
+                    </div>
+                  )}
+              {templates.map((tp) => {
+                const tc = parseConfig(tp.config_json);
+                return (
+                  <div key={tp.id} className="wiz-opt" role="button" tabIndex={0} onClick={() => pickTemplate(tp)} onKeyDown={(e) => { if (e.key === 'Enter') pickTemplate(tp); }}>
+                    <span className="wiz-ic" aria-hidden="true">⭐</span>
+                    <span className="spacer"><span className="t">{tp.name}</span><span className="s">{formatMinutes(tc.game.duration_minutes)} · {t('{0} Personen', { 0: tc.roles.players_max + tc.roles.hunters_max })} · {t('deine Variante')}</span></span>
+                    <button type="button" className="row-act del" aria-label={t('Variante löschen')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!window.confirm(t('Variante „{0}“ löschen?', { 0: tp.name }))) return;
+                        void deleteTemplate(tp.id).then(() => setTemplates((l) => l.filter((x) => x.id !== tp.id)), (er) => setSaveMsg(errorText(er)));
+                      }}><Icon name="trash" size={17} /></button>
+                  </div>
+                );
+              })}
+                </div>
+              </>
+            )}
+            {fromGame && origin && (
+              <div className="notice small" style={{ marginTop: 8 }}>
+                <label className="check">
+                  <input type="checkbox" checked={copyMap} onChange={(e) => setCopyMap(e.target.checked)} />
+                  <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Gefahrenzonen, Startpunkt und Fluchtpunkte wie im Spiel „{0}“. Du kannst sie danach noch ändern.', { 0: origin })}</span></span>
+                </label>
+                <label className="check" style={{ marginTop: 8 }}>
+                  <input type="checkbox" checked={samePeople} onChange={(e) => setSamePeople(e.target.checked)} />
+                  <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder im Spiel, mit ihrer Rolle. Niemand muss neu beitreten.', { 0: origin })}</span></span>
+                </label>
+              </div>
+            )}
+            <div className="wiz-foot"><button className="primary block big">{t('Weiter')} <Icon name="chevron" /></button></div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="wiz">
+            <h2 className="wiz-q">{t('So spielt ihr')}</h2>
+            <p className="wiz-s">{t('Alles ist schon eingestellt. Du musst nichts ändern.')}</p>
+            <div className="wiz-sum" data-guide="summary">
+              {lines.map(([ic, col, txt], k) => (
+                <div key={k}><span className="k" style={{ background: `${col}22`, color: col }}><Icon name={ic as never} size={18} /></span><span>{txt}</span></div>
+              ))}
+            </div>
+            <div style={{ marginTop: 12 }} data-guide="issues"><IssueList issues={result.issues} compact /></div>
+
+            <details className="acc wiz-adjust" open={adjustOpen} onToggle={(e) => setAdjustOpen((e.target as HTMLDetailsElement).open)}>
+              <summary>
+                <span className="ico" aria-hidden="true"><Icon name="sliders" size={20} /></span>
+                <span className="spacer"><span className="t">{t('Regeln anpassen (freiwillig)')}</span><span className="s" style={{ display: 'block' }}>{t('{0} von {1} Einstellungen wie empfohlen', { 0: recOk, 1: recAll })}</span></span>
+                <Icon name="chevron" className="chev" />
+              </summary>
+              <div className="body" data-guide="adjust">
+                <Recommend text={t('{0} von {1} Einstellungen sind wie empfohlen. Die Empfehlungen passen zur Spieldauer und zur Zahl der Spieler.', { 0: recOk, 1: recAll })} done={recOk === recAll} onApply={() => edit(applyAll(c))} label={t('Alle übernehmen')} />
           <QuickSettings config={c} onChange={edit} />
           <button type="button" className="block" style={{ margin: '4px 0 10px' }} onClick={() => void storeTemplate()}>⭐ {t('Diese Einstellungen als Variante speichern')}</button>
           {saveMsg && <div className="notice small" style={{ marginBottom: 10 }} onClick={() => setSaveMsg(null)}>{saveMsg}</div>}
@@ -373,19 +411,46 @@ export default function NewGamePage() {
               <ConfigEditor config={c} baseline={baseline} problemPaths={problemPaths} onChange={edit} />
             </div>
           </details>
-        </div>
+                      </div>
+            </details>
 
-        <div className="step-head">{num(4, errors === 0)}<h2>{t('Prüfen, dann Karte zeichnen')}</h2></div>
-
-        <div style={{ marginTop: 12 }} data-guide="issues"><IssueList issues={result.issues} compact /></div>
-
-        <div className="sticky-cta">
-          {error && <div className="notice error" style={{ marginBottom: 8 }}>{error}</div>}
-          <button className="primary block big" data-guide="create" disabled={busy || !name.trim()}>
-            {busy ? t('Erstelle …') : !name.trim() ? t('Erst einen Namen eingeben') : fromGame && copyMap ? t('Weiter zur Karte (übernommen)') : t('Weiter zur Karte')}
-          </button>
-        </div>
+            <div className="sticky-cta">
+              {error && <div className="notice error" style={{ marginBottom: 8 }}>{error}</div>}
+              <button className="primary block big" data-guide="create" disabled={busy || !name.trim() || errors > 0}>
+                {busy ? t('Erstelle …') : errors > 0 ? t('Erst die rot markierten Punkte beheben') : <>{t('Weiter: Karte')} <Icon name="chevron" /></>}
+              </button>
+            </div>
+          </div>
+        )}
       </form>
+    </div>
+  );
+}
+
+/** Nächste sinnvolle Spielzeit: bis 2 h in 15 min, bis 6 h in 30 min, bis 1 Tag in 1 h, danach in Tagen. */
+function stepDuration(min: number, dir: 1 | -1): number {
+  const steps: number[] = [];
+  for (let m = 15; m <= 120; m += 15) steps.push(m);
+  for (let m = 150; m <= 360; m += 30) steps.push(m);
+  for (let m = 420; m <= 1440; m += 60) steps.push(m);
+  for (let m = 2880; m <= 20160; m += 1440) steps.push(m);
+  if (dir > 0) return steps.find((x) => x > min) ?? 20160;
+  return [...steps].reverse().find((x) => x < min) ?? 15;
+}
+
+/** Zähler mit − / + (Spieler, Hunter). */
+function Counter({ icon, label, sub, value, min, max, onChange }: {
+  icon: string; label: string; sub: string; value: number; min: number; max: number; onChange: (v: number) => void;
+}) {
+  return (
+    <div className="wiz-opt">
+      <span className="wiz-ic" aria-hidden="true">{icon}</span>
+      <span className="spacer"><span className="t">{label}</span><span className="s">{sub}</span></span>
+      <span className="own-dur">
+        <button type="button" className="iconbtn" aria-label={t('{0} weniger', { 0: label })} disabled={value <= min} onClick={() => onChange(value - 1)}><Icon name="minus" size={20} /></button>
+        <strong className="cnt">{value}</strong>
+        <button type="button" className="iconbtn" aria-label={t('{0} mehr', { 0: label })} disabled={value >= max} onClick={() => onChange(value + 1)}><Icon name="plus" size={20} /></button>
+      </span>
     </div>
   );
 }

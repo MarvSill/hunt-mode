@@ -113,7 +113,7 @@ export default function QuickSettings({ config, onChange }: Props) {
         )}
       </Box>
 
-      <Box {...rec(recs.exit)} title={t('Fangen und Gewinnen')} icon="🏁" summary={`${t('Code oder Bestätigung')}${config.exit.enabled ? t(' · mit Fluchtpunkt') : ''}`} info={SETTING_HELP.catch}>
+      <Box {...rec(recs.exit)} title={t('Fangen und Gewinnen')} icon="🏁" summary={`${t('„Fang melden“, Spieler bestätigt')}${config.exit.enabled ? t(' · mit Fluchtpunkt') : ''}`} info={SETTING_HELP.catch}>
         <div className="field">
           <span>{t('Wie wird gefangen?')} <Hint label={t('Wie wird gefangen?')} /></span>
           <span className="muted small">{t('Der Hunter meldet den Fang, der Spieler bestätigt.')}</span>

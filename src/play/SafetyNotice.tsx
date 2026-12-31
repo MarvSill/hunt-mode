@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, type GameState } from '../lib/engine';
 import { nameTag, type PanelProps } from './common';
 import { t } from '../i18n';
+import { emergencyText } from '../lib/emergency';
 
 /**
  * Sicherheitshinweis zu Beginn jedes Spiels: es ist nur ein Spiel, alles auf eigene Gefahr.
@@ -23,7 +24,8 @@ export default function SafetyNotice({ s, act }: Pick<PanelProps, 's' | 'act'>) 
             <li>{t('Pass auf dich und andere auf. Kein Körperkontakt ausser beim Fangen, keine Gewalt, niemanden in Gefahr bringen.')}</li>
             <li>{t('Schau nicht nur aufs Handy, wenn du unterwegs bist. Achte auf den Verkehr und deine Umgebung.')}</li>
             <li>{t('Gefahrenzonen (Autobahnen, Gleise, grosse Gewässer) nie betreten.')}</li>
-            <li>{t('Bei Gefahr oder Verletzung: SOS drücken. Das Spiel wird unterbrochen und alle werden alarmiert. Im Ernstfall sofort 117 (Polizei), 144 (Sanität) oder 112 anrufen.')}</li>
+            <li>{t('Die Karte und die Gefahrenzonen können unvollständig sein. Kein Ort ist sicher, nur weil er im Spielfeld liegt: Schau selbst, wo du hingehst.')}</li>
+            <li>{t('Bei Gefahr oder Verletzung: SOS drücken. Das Spiel wird unterbrochen und alle werden alarmiert. Im Ernstfall sofort {0} anrufen.', { 0: emergencyText() })}</li>
             <li>{t('Nimm Rücksicht auf Unbeteiligte. Das Spiel darf niemanden stören oder erschrecken.')}</li>
           </ul>
           <div className="muted small">{t('Das Spiel und der Vorsprung starten erst, wenn alle Spieler und Hunter das bestätigt haben.')}</div>

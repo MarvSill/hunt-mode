@@ -14,9 +14,11 @@ import { Avatar, ListBox, ListRow, PageHeader, SectionTitle } from '../component
 import { MAP_STYLE_OPTIONS, useMapSettings } from '../lib/mapStyle';
 import { loadAlarm, TONE_LABELS } from '../lib/alarm';
 import { platform } from '../lib/native';
+import Loader from '../components/Loader';
+import { loadBlocks, unblockUser, type BlockedPerson } from '../lib/blocks';
 
-type Part = 'name' | 'notfall' | 'sprache' | 'karte' | 'alarm' | 'app' | 'loeschen';
-const PARTS: Part[] = ['name', 'notfall', 'sprache', 'karte', 'alarm', 'app', 'loeschen'];
+type Part = 'name' | 'notfall' | 'sprache' | 'karte' | 'alarm' | 'app' | 'blockiert' | 'loeschen';
+const PARTS: Part[] = ['name', 'notfall', 'sprache', 'karte', 'alarm', 'app', 'blockiert', 'loeschen'];
 
 /** Profil wie die Einstellungen einer App: Übersicht mit Bereichen, jede Zeile öffnet eine eigene kleine Seite. */
 export default function ProfilePage() {
@@ -72,10 +74,12 @@ function ProfileOverview() {
       <ListBox>
         <ListRow to="/hilfe" icon="help" title={t('So funktioniert Hunt Mode')} />
         <ListRow to="/datenschutz" icon="shield" title={t('Datenschutz')} />
+        <ListRow to="/nutzungsbedingungen" icon="flag" title={t('Nutzungsbedingungen')} />
       </ListBox>
 
       <SectionTitle>{t('Konto')}</SectionTitle>
       <ListBox>
+        <ListRow to="/profil/blockiert" icon="block" title={t('Blockierte Personen')} />
         <ListRow icon="logout" title={t('Abmelden')} onClick={() => void db().auth.signOut()} chevron={false} />
         <ListRow to="/profil/loeschen" icon="trash" color="#ff4d57" title={t('Konto löschen')} danger />
       </ListBox>
@@ -87,7 +91,7 @@ function ProfileOverview() {
 function ProfilePart({ part }: { part: Part }) {
   const titles: Record<Part, string> = {
     name: t('Profil bearbeiten'), notfall: t('Notfallkontakt'), sprache: t('Sprache'), karte: t('Karte'),
-    alarm: t('Ton & Vibration'), app: t('Handy-App'), loeschen: t('Konto löschen'),
+    alarm: t('Ton & Vibration'), app: t('Handy-App'), blockiert: t('Blockierte Personen'), loeschen: t('Konto löschen'),
   };
   return (
     <div className="app">
@@ -103,6 +107,7 @@ function ProfilePart({ part }: { part: Part }) {
         </div>
       )}
       {part === 'app' && <><UpdateBox /><div className="card stack"><NativeAppBox /></div></>}
+      {part === 'blockiert' && <BlockedList />}
       {part === 'loeschen' && <DeleteAccount />}
     </div>
   );
@@ -203,6 +208,34 @@ function DeleteAccount() {
       </label>
       {delError && <div className="notice error">{delError}</div>}
       <button className="danger block" disabled={delText.trim().toUpperCase() !== t('LÖSCHEN')} onClick={deleteAccount}>{t('Endgültig löschen')}</button>
+    </div>
+  );
+}
+
+/** Blockierte Personen: Liste mit „Aufheben“. */
+function BlockedList() {
+  const [list, setList] = useState<BlockedPerson[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { loadBlocks().then(setList).catch((e) => setErr(errorText(e))); }, []);
+  return (
+    <div className="stack">
+      <p className="muted small" style={{ margin: 0 }}>{t('Von blockierten Personen siehst du keine Nachrichten, und sie können dir keine Freundschaftsanfrage schicken. Blockieren geht im Chat: lange auf eine Nachricht drücken.')}</p>
+      {err && <div className="notice error">{err}</div>}
+      {list === null && !err && <Loader inline />}
+      {list?.length === 0 && <div className="card muted small">{t('Du hast niemanden blockiert.')}</div>}
+      {list && list.length > 0 && (
+        <ListBox>
+          {list.map((b) => (
+            <div key={b.user_id} className="lrow">
+              <Avatar name={b.display_name} id={b.user_id} size={38} />
+              <span className="spacer"><span className="t">{b.display_name}</span>{b.username && <span className="s">@{b.username}</span>}</span>
+              <button type="button" className="small" onClick={async () => {
+                try { await unblockUser(b.user_id); setList((l) => (l ?? []).filter((x) => x.user_id !== b.user_id)); } catch (e) { setErr(errorText(e)); }
+              }}>{t('Aufheben')}</button>
+            </div>
+          ))}
+        </ListBox>
+      )}
     </div>
   );
 }

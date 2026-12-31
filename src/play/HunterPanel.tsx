@@ -62,9 +62,9 @@ export default function HunterPanel({ s, now, act, pos, onBlitz }: PanelProps & 
 
       {s.next_silent_ping_at && (
         <div className="card ping-card">
-          <Ring pct={pingLeft(g, s.next_silent_ping_at, now)} big={countdown(s.next_silent_ping_at, now)} small={clock(s.next_silent_ping_at)} />
+          <Ring pct={pingLeft(g, s.next_silent_ping_at, now)} big={countdown(s.next_silent_ping_at, now)} small={t('Ping')} />
           <div className="spacer">
-            <div style={{ fontWeight: 800, fontSize: 18 }}>{t('Nächster Ping in {0}', { 0: countdown(s.next_silent_ping_at, now) })}</div>
+            <div style={{ fontWeight: 800, fontSize: 18 }}>{t('Nächster Ping um {0}', { 0: clock(s.next_silent_ping_at) })}</div>
           </div>
         </div>
       )}

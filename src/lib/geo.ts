@@ -178,17 +178,6 @@ export function recommendedFieldKm2(i: { pingMinutes: number; durationMinutes: n
   return 1.5 * time * (Math.max(1, i.hunters) / 2) ** 0.3 * move;
 }
 
-/** Rechteck (3 : 2, breiter als hoch) mit gewünschter Fläche um einen Mittelpunkt. */
-export function rectWithArea(center: Position, km2: number): Area {
-  const h = Math.sqrt((km2 * 2) / 3) * 1000; // Höhe in m
-  const w = (h * 3) / 2;
-  const n = destination(center, h / 2, 0, { units: 'meters' }).geometry.coordinates[1];
-  const sLat = destination(center, h / 2, 180, { units: 'meters' }).geometry.coordinates[1];
-  const e = destination(center, w / 2, 90, { units: 'meters' }).geometry.coordinates[0];
-  const wLng = destination(center, w / 2, 270, { units: 'meters' }).geometry.coordinates[0];
-  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[wLng, sLat], [e, sLat], [e, n], [wLng, n], [wLng, sLat]]] } };
-}
-
 /** Kreisförmiges Spielfeld mit gewünschter Fläche um einen Mittelpunkt. */
 export function circleWithArea(center: Position, km2: number): Area {
   const r = Math.sqrt(km2 / Math.PI) * 1000;

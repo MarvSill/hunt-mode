@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapFeature } from './engine';
-import { recommendedFieldKm2, rectWithArea, areaKm2, bandFromLine, checkMap, exitPlaceOk, nearestExitPlace, circleWithArea, middleOf, pointAtDistance, pointInside, spreadPoints, clipTo, fieldOfPhase, outsideShare, shrinkArea, type Area } from './geo';
+import { recommendedFieldKm2, areaKm2, bandFromLine, checkMap, exitPlaceOk, nearestExitPlace, circleWithArea, middleOf, pointAtDistance, pointInside, spreadPoints, clipTo, fieldOfPhase, outsideShare, shrinkArea, type Area } from './geo';
 
 const square = (x: number, y: number, d: number): Area => ({
   type: 'Feature', properties: {},
@@ -101,6 +101,6 @@ describe('Fluchtpunkt automatisch verschieben', () => {
     const one = recommendedFieldKm2({ pingMinutes: 5, durationMinutes: 30, players: 1, hunters: 3, motorized: false, bikes: false });
     expect(two).toBeCloseTo(2.07, 2);
     expect(one).toBeCloseTo(two, 5);
-    expect(areaKm2(rectWithArea([8.5, 47.3], 3))).toBeCloseTo(3, 1);
+    expect(areaKm2(circleWithArea([8.5, 47.3], 3))).toBeCloseTo(3, 1);
   });
 });

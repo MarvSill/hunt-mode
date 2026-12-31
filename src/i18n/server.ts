@@ -4,6 +4,7 @@
  * Muster mit Platzhaltern (Namen, Zahlen, Uhrzeiten), die übernommen werden.
  */
 import { getLang } from './index';
+import { emergencyText } from '../lib/emergency';
 
 type Rule = [RegExp, string, string]; // Muster (de), Französisch, Englisch – $1, $2 … für Teile
 
@@ -75,6 +76,30 @@ const RULES: Rule[] = [
     'Shows you for $1 min whether a hunter is closer than $2 m (not where). Use it under Actions.'),
   r('Nähe-Radar aktiv', 'Radar de proximité actif', 'Proximity radar active'),
   r('{D} min lang siehst du, ob ein Hunter näher als {D} m ist.', 'Pendant $1 min, tu vois si un hunter est à moins de $2 m.', 'For $1 min you see whether a hunter is closer than $2 m.'),
+  r('Bald nochmals: Regeneration', 'Bientôt à nouveau : Régénération', 'Coming again soon: Regeneration'),
+  r('In 2 Pings bekommst du nochmals Regeneration. Setz deinen jetzigen vorher ein, sonst fällt der neue weg (jeden Joker hast du höchstens einmal).',
+    'Dans 2 pings, tu recevras à nouveau Régénération. Utilise celui que tu as avant, sinon le nouveau est perdu (tu as chaque joker au plus une fois).',
+    'In 2 pings you’ll get Regeneration again. Use your current one first, otherwise the new one is lost (you hold each joker at most once).'),
+  r('Joker weggefallen: Regeneration', 'Joker perdu : Régénération', 'Joker lost: Regeneration'),
+  r('Du hattest Regeneration noch nicht eingesetzt. Jeden Joker hast du höchstens einmal, darum fällt der neue weg.',
+    'Tu n’avais pas encore utilisé Régénération. Tu as chaque joker au plus une fois, le nouveau est donc perdu.',
+    'You hadn’t used Regeneration yet. You hold each joker at most once, so the new one is lost.'),
+  r('Bald nochmals: Hunter-Standorte', 'Bientôt à nouveau : Position des hunters', 'Coming again soon: Hunter locations'),
+  r('In 2 Pings bekommst du nochmals Hunter-Standorte. Setz deinen jetzigen vorher ein, sonst fällt der neue weg (jeden Joker hast du höchstens einmal).',
+    'Dans 2 pings, tu recevras à nouveau Position des hunters. Utilise celui que tu as avant, sinon le nouveau est perdu (tu as chaque joker au plus une fois).',
+    'In 2 pings you’ll get Hunter locations again. Use your current one first, otherwise the new one is lost (you hold each joker at most once).'),
+  r('Joker weggefallen: Hunter-Standorte', 'Joker perdu : Position des hunters', 'Joker lost: Hunter locations'),
+  r('Du hattest Hunter-Standorte noch nicht eingesetzt. Jeden Joker hast du höchstens einmal, darum fällt der neue weg.',
+    'Tu n’avais pas encore utilisé Position des hunters. Tu as chaque joker au plus une fois, le nouveau est donc perdu.',
+    'You hadn’t used Hunter locations yet. You hold each joker at most once, so the new one is lost.'),
+  r('Bald nochmals: Nähe-Radar', 'Bientôt à nouveau : Radar de proximité', 'Coming again soon: Proximity radar'),
+  r('In 2 Pings bekommst du nochmals Nähe-Radar. Setz deinen jetzigen vorher ein, sonst fällt der neue weg (jeden Joker hast du höchstens einmal).',
+    'Dans 2 pings, tu recevras à nouveau Radar de proximité. Utilise celui que tu as avant, sinon le nouveau est perdu (tu as chaque joker au plus une fois).',
+    'In 2 pings you’ll get Proximity radar again. Use your current one first, otherwise the new one is lost (you hold each joker at most once).'),
+  r('Joker weggefallen: Nähe-Radar', 'Joker perdu : Radar de proximité', 'Joker lost: Proximity radar'),
+  r('Du hattest Nähe-Radar noch nicht eingesetzt. Jeden Joker hast du höchstens einmal, darum fällt der neue weg.',
+    'Tu n’avais pas encore utilisé Radar de proximité. Tu as chaque joker au plus une fois, le nouveau est donc perdu.',
+    'You hadn’t used Proximity radar yet. You hold each joker at most once, so the new one is lost.'),
   r('Neuer Joker: {N}', 'Nouveau joker : $1', 'New joker: $1'),
   r('Du wirst {D} min nicht gepingt, und keine Blitzjagd auf dich ist möglich. Einsetzen unter Aktionen (nicht während einer Blitzjagd).',
     'Tu ne seras pas pingé pendant $1 min, et aucune chasse éclair contre toi n’est possible. À utiliser sous Actions (pas pendant une chasse éclair).',
@@ -176,13 +201,7 @@ const RULES: Rule[] = [
 
   // Notfall
   r('NOTFALL: {N} braucht Hilfe', 'URGENCE : $1 a besoin d’aide', 'EMERGENCY: $1 needs help'),
-  r('Das Spiel ist unterbrochen. Geht sofort zum Standort auf der Karte und helft. Bei Gefahr: 117 Polizei, 144 Sanität, 112 Notruf.',
-    'La partie est interrompue. Allez immédiatement à la position sur la carte et aidez. En cas de danger : 117 police, 144 ambulance, 112 urgences.',
-    'The game is paused. Go to the location on the map right away and help. In danger: 117 police, 144 ambulance, 112 emergency.'),
   r('Notfall gemeldet', 'Urgence signalée', 'Emergency reported'),
-  r('Alle sind alarmiert und sehen deinen Standort. Das Spiel ist unterbrochen. Bei Gefahr: Polizei 117, Sanität 144, Notruf 112.',
-    'Tout le monde est alerté et voit ta position. La partie est interrompue. En cas de danger : police 117, ambulance 144, urgences 112.',
-    'Everyone is alerted and can see your location. The game is paused. In danger: police 117, ambulance 144, emergency 112.'),
   r('Notfall abgebrochen', 'Urgence annulée', 'Emergency cancelled'),
   r('Notfall erledigt', 'Urgence réglée', 'Emergency resolved'),
   r('{N}: alles in Ordnung (Fehlalarm oder erledigt).', '$1 : tout va bien (fausse alerte ou réglé).', '$1: all fine (false alarm or resolved).'),
@@ -315,6 +334,9 @@ const RULES: Rule[] = [
   r('Der Vorsprung muss mindestens 5 min kürzer sein als die Spielzeit.', 'L’avance doit être au moins 5 min plus courte que le temps de jeu.', 'The head start must be at least 5 min shorter than the game time.'),
   r('Ein laufendes Spiel kann nicht gelöscht werden.', 'Une partie en cours ne peut pas être supprimée.', 'A running game can’t be deleted.'),
   r('Spiel nicht gefunden.', 'Partie introuvable.', 'Game not found.'),
+  r('Du kannst dich nicht selbst blockieren.', 'Tu ne peux pas te bloquer toi-même.', 'You can’t block yourself.'),
+  r('Nachricht nicht gefunden.', 'Message introuvable.', 'Message not found.'),
+  r('Diese Person kann dir keine Anfrage schicken.', 'Cette personne ne peut pas t’envoyer de demande.', 'This person can’t send you a request.'),
   r('Das Spiel läuft. Verlassen geht nur über „Aufgeben“.', 'La partie est en cours. Pour la quitter, utilise « Abandonner ».', 'The game is running. You can only leave by using “Give up”.'),
   r('Die Regeln lassen sich nach dem Start nicht mehr ändern.', 'Les règles ne peuvent plus être modifiées après le départ.', 'The rules can no longer be changed after the start.'),
   r('Diese Fortbewegung ist nicht erlaubt.', 'Ce moyen de déplacement n’est pas autorisé.', 'This way of getting around is not allowed.'),
@@ -358,9 +380,24 @@ const RULES: Rule[] = [
 ];
 
 /** Übersetzt eine Meldung oder einen Fehler vom Server; Unbekanntes bleibt Deutsch. */
+const SOS_RULES: [RegExp, string, string, string][] = [
+  [/^Das Spiel ist unterbrochen\. Geht sofort zum Standort auf der Karte und helft\. Bei Gefahr: /,
+    'Das Spiel ist unterbrochen. Geht sofort zum Standort auf der Karte und helft. Bei Gefahr: {SOS}.',
+    'La partie est interrompue. Allez immédiatement à la position sur la carte et aidez. En cas de danger : {SOS}.',
+    'The game is paused. Go to the location on the map right away and help. In danger: {SOS}.'],
+  [/^Alle sind alarmiert und sehen deinen Standort\. Das Spiel ist unterbrochen\. Bei Gefahr: /,
+    'Alle sind alarmiert und sehen deinen Standort. Das Spiel ist unterbrochen. Bei Gefahr: {SOS}.',
+    'Tout le monde est alerté et voit ta position. La partie est interrompue. En cas de danger : {SOS}.',
+    'Everyone is alerted and can see your location. The game is paused. In danger: {SOS}.'],
+];
+
 export function translateServer(text: string | null | undefined): string {
   if (!text) return text ?? '';
   const lang = getLang();
+  // Notfall-Meldungen: die Nummern des Landes, in dem das Handy gerade ist (der Server kennt das Land nicht).
+  for (const [re, de, frText, enText] of SOS_RULES) {
+    if (re.test(text)) return (lang === 'fr' ? frText : lang === 'en' ? enText : de).replace('{SOS}', emergencyText());
+  }
   if (lang === 'de') return text;
   for (const [re, frText, enText] of RULES) {
     const m = text.match(re);
