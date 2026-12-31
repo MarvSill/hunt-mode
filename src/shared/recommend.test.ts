@@ -45,5 +45,6 @@ describe('Joker, Aufteilung und Zeit (mit Marvin abgestimmt)', () => {
   });
   it('Zeit: 30 min pro Spieler', () => expect([1, 2, 3].map(recDuration)).toEqual([30, 60, 90]));
   it('Ping: 30 min alle 5, 1 h alle 10, 2 h alle 15', () => expect([30, 60, 120].map(recPing)).toEqual([5, 10, 15]));
+  it('Ping kurz: unter 20 min alle 3, unter 30 min alle 4', () => expect([15, 19, 20, 29, 30].map(recPing)).toEqual([3, 3, 4, 4, 5]));
   it('Blitzjagden: so viele wie Spieler', () => expect([1, 2, 5].map(recBlitzCount)).toEqual([1, 2, 5]));
 });

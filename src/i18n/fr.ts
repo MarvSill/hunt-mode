@@ -1666,7 +1666,7 @@ export const fr: Record<string, string> = {
   "Wir legen ein Spielfeld in der passenden Grösse um dich. Gefahren schlagen wir vor, du prüfst sie.": "Nous plaçons un terrain de la bonne taille autour de toi. Nous proposons les dangers, tu les vérifies.",
   "Spielfeld um mich ({0})": "Terrain autour de moi ({0})",
   "Spielfeld hier in der Kartenmitte ({0})": "Terrain ici au centre de la carte ({0})",
-  "Passt so: Freunde einladen": "C’est bon : inviter des amis",
+  "Karte fertig · Mitspieler einladen": "Carte prête · inviter les joueurs",
   "Zuerst das Spielfeld festlegen": "D’abord définir le terrain",
   "{0} Spieler verstecken sich, {1} Hunter jagen": "{0} joueurs se cachent, {1} hunters chassent",
   "{0}, Spieler haben {1} Vorsprung": "{0}, les joueurs ont {1} d’avance",
@@ -1788,4 +1788,7 @@ export const fr: Record<string, string> = {
   "Bei „Zusammen“ teilt die App passend auf: bei wenigen Leuten mehr Hunter, ab 6 etwa halb-halb. Spieler und Hunter kannst du danach noch einzeln ändern.": "Avec « Ensemble », l’app répartit au mieux : peu de monde, plus de Hunters ; dès 6, environ moitié-moitié. Tu peux ensuite encore changer joueurs et Hunters séparément.",
   "Für {0} Spieler passen etwa {1} (30 min pro Spieler). Mehr Hunter machen das Spielfeld grösser, nicht das Spiel länger.": "Pour {0} joueurs, environ {1} conviennent (30 min par joueur). Plus de Hunters agrandissent la zone de jeu, pas la durée.",
   "Hier steht in einfachen Sätzen, wie euer Spiel läuft. Alles ist passend eingestellt. Wer will, ändert es unter „Regeln anpassen“.": "Ici, tu lis en phrases simples comment se déroule votre partie. Tout est réglé comme il faut. Qui veut peut changer sous « Ajuster les règles ».",
+  "Gruppe verlassen?": "Quitter le groupe ?",
+  "Du siehst danach den Chat und die Spiele von „{0}“ nicht mehr. Zurück kommst du nur wieder mit dem Gruppen-Code.": "Ensuite, tu ne verras plus le chat ni les parties de « {0} ». Pour revenir, il te faudra le code du groupe.",
+  "Ja, Gruppe verlassen": "Oui, quitter le groupe",
 };

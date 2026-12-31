@@ -1666,7 +1666,7 @@ export const en: Record<string, string> = {
   "Wir legen ein Spielfeld in der passenden Grösse um dich. Gefahren schlagen wir vor, du prüfst sie.": "We place a play area of the right size around you. We suggest dangers, you check them.",
   "Spielfeld um mich ({0})": "Play area around me ({0})",
   "Spielfeld hier in der Kartenmitte ({0})": "Play area here in the map centre ({0})",
-  "Passt so: Freunde einladen": "Looks good: invite friends",
+  "Karte fertig · Mitspieler einladen": "Map ready · invite players",
   "Zuerst das Spielfeld festlegen": "Set the play area first",
   "{0} Spieler verstecken sich, {1} Hunter jagen": "{0} players hide, {1} hunters hunt",
   "{0}, Spieler haben {1} Vorsprung": "{0}, players get {1} head start",
@@ -1788,4 +1788,7 @@ export const en: Record<string, string> = {
   "Bei „Zusammen“ teilt die App passend auf: bei wenigen Leuten mehr Hunter, ab 6 etwa halb-halb. Spieler und Hunter kannst du danach noch einzeln ändern.": "With “Together” the app splits things up to fit: few people, more hunters; from 6, about half and half. You can still change players and hunters separately afterwards.",
   "Für {0} Spieler passen etwa {1} (30 min pro Spieler). Mehr Hunter machen das Spielfeld grösser, nicht das Spiel länger.": "For {0} players about {1} works (30 min per player). More hunters make the play area bigger, not the game longer.",
   "Hier steht in einfachen Sätzen, wie euer Spiel läuft. Alles ist passend eingestellt. Wer will, ändert es unter „Regeln anpassen“.": "Here you can read in simple sentences how your game works. Everything is set to fit. If you want, change it under “Adjust rules”.",
+  "Gruppe verlassen?": "Leave group?",
+  "Du siehst danach den Chat und die Spiele von „{0}“ nicht mehr. Zurück kommst du nur wieder mit dem Gruppen-Code.": "After that you will no longer see the chat and games of “{0}”. You can only come back with the group code.",
+  "Ja, Gruppe verlassen": "Yes, leave group",
 };
