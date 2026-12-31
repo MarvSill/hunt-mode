@@ -21,22 +21,9 @@ const choice = <T extends [string, ...string[]]>(values: T, def: T[number], labe
 const text = (def: string, max: number, label: string) =>
   z.string().max(max).default(def).describe(label);
 
-export const TRANSPORT_MODES = [
-  'zu_fuss',
-  'oev_bus',
-  'oev_bahn',
-  'oev_tram',
-  'faehre',
-  'taxi',
-  'fahrrad',
-  'scooter',
-  'eigenes_fahrzeug',
-] as const;
-
 export const JOKER_TYPES = ['regeneration', 'hunter_erfragen', 'naehe_radar'] as const;
 
 export const CATCH_METHODS = ['qr', 'touch_confirm', 'nfc', 'bluetooth', 'handcuffs'] as const;
-
 
 /** Ein Joker: welche Art, wie lange er wirkt und nach wie viel Spielzeit er freigeschaltet wird. */
 const jokerTypeSchema = z.object({
@@ -276,9 +263,6 @@ export const gameConfigSchema = z.object({
 
 export type GameConfig = z.infer<typeof gameConfigSchema>;
 export type ConfigSection = keyof GameConfig;
-
-/** Aktuelle Schema-Version, wird mit jeder Konfiguration gespeichert. */
-export const CONFIG_VERSION = 1;
 
 /**
  * Das Spiel läuft am Stück: genau ein Abschnitt, so lang wie die Spieldauer

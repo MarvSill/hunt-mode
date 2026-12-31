@@ -555,13 +555,13 @@ export default function MapEditorPage() {
         pingMinutes: config.ping.interval_minutes, durationMinutes: config.game.duration_minutes,
         players: config.roles.players_max, hunters: config.roles.hunters_max, motorized: config.transport.motorized_allowed, bikes: config.transport.bikes_allowed,
       });
-      setMsg({ ok: true, text: t('Dein Spielfeld: {0} (empfohlen etwa {1}). Mit + / − kannst du es anpassen.', { 0: kmText(areaKm2(asArea(f))), 1: kmText(rec) }) });
+      setMsg({ ok: true, text: t('Spielfeld: {0} (empfohlen {1}). Mit + / − anpassen.', { 0: kmText(areaKm2(asArea(f))), 1: kmText(rec) }) });
     }
     if (moved) setMsg({ ok: true, text: t('Der Fluchtpunkt lag in einer Gefahrenzone oder ausserhalb der kleinsten Zone und wurde an die nächste erlaubte Stelle verschoben.') });
     // Fluchtpunkte: gleich den nächsten antippen, ohne jedes Mal den Knopf zu drücken.
     if (p.kind === 'exit') {
       const n = itemsRef.current.filter((x) => x.feature.properties.kind === 'exit').length + 1;
-      if (!moved) setMsg({ ok: true, text: t('{0} Fluchtpunkt-Kandidaten gesetzt. Tippe den nächsten an oder drücke „Fertig“.', { 0: n }) });
+      if (!moved) setMsg({ ok: true, text: t('{0} Fluchtpunkte gesetzt. Nächsten antippen oder „Fertig“.', { 0: n }) });
       setTimeout(() => startDraw(p, false), 0);
     }
   };
@@ -862,7 +862,7 @@ export default function MapEditorPage() {
     // Nur herauszoomen, wenn das neue Spielfeld nicht ganz sichtbar ist; so sieht man, wie gross es wirklich ist.
     const bounds = (it.layer as L.Polygon).getBounds();
     if (!m.getBounds().contains(bounds)) m.fitBounds(bounds, { padding: [20, 20] });
-    setMsg({ ok: true, text: me ? t('Spielfeld um deinen Standort erstellt. Antippen und ziehen zum Verschieben, mit + / − grösser oder kleiner.') : t('Spielfeld erstellt. Antippen und ziehen zum Verschieben, mit + / − grösser oder kleiner.') });
+    setMsg({ ok: true, text: me ? t('Spielfeld um dich erstellt. Ziehen verschiebt, + / − ändert die Grösse.') : t('Spielfeld erstellt. Ziehen verschiebt, + / − ändert die Grösse.') });
   }
 
   /** Spielfeld mit + / − grösser oder kleiner machen (um die Mitte, Form bleibt gleich). */
@@ -942,7 +942,7 @@ export default function MapEditorPage() {
     setManual(true);
     setStepIdx(config.exit.enabled ? 4 : 3);
     void loadHazards();
-    setMsg({ ok: true, text: t('Spielfeld, Startpunkt{0} sind gesetzt. Prüfe unten die vorgeschlagenen Gefahren und übernimm, was passt.', { 0: config.exit.enabled ? t(' und Fluchtpunkte') : '' }) });
+    setMsg({ ok: true, text: t('Spielfeld, Startpunkt{0} gesetzt. Prüfe unten die Gefahren.', { 0: config.exit.enabled ? t(' und Fluchtpunkte') : '' }) });
   }, [autoRest, features]); // eslint-disable-line react-hooks/exhaustive-deps
   function autoAll(km2: number) {
     quickField(km2, 'kreis');
@@ -984,10 +984,10 @@ export default function MapEditorPage() {
   const draw = (p: Pending) => () => startDraw(p);
   const steps: { id: string; icon: string; title: string; text: string; done: boolean; optional?: boolean }[] = [
     { id: 'feld', icon: '🟩', title: t('Spielfeld'), text: t('Der Bereich, in dem gespielt wird. Alle anderen Zonen liegen darin.'), done: !!field1 },
-    { id: 'treff', icon: '📍', title: t('Startpunkt'), text: t('Hier starten alle, Spieler und Hunter. Die Spieler laufen zuerst los, die Hunter warten hier, bis der Vorsprung vorbei ist. Muss im Spielfeld liegen.'), done: has('treffpunkt') },
-    { id: 'klein', icon: '⏳', title: t('Kleiner werden'), text: t('Soll das Spielfeld im Lauf des Spiels kleiner werden? Neue Grenzen werden vorher angekündigt und gestrichelt gezeigt. Lege das vor den Fluchtpunkten fest: die müssen in der kleinsten Zone liegen.'), done: shrink !== 'aus', optional: true },
-    ...(config.exit.enabled ? [{ id: 'exit', icon: '🏁', title: t('Fluchtpunkt'), text: t('Setze mindestens 4 mögliche Fluchtpunkte, alle in der kleinsten Zone (Spielfeld der letzten Phase). Erst kurz vor Schluss wählt die App zufällig einen davon und verrät ihn nur den Spielern. So weisst auch du nicht, welcher es wird.'), done: features.filter((f) => f.properties.kind === 'exit').length >= 4 }] : []),
-    { id: 'gefahr', icon: '⚠️', title: t('Gefahren'), text: t('Nur aussergewöhnlich gefährliche Orte: Autobahnen, Bahngleise, grosse Gewässer. Unterführungen und Brücken bleiben frei. Für alles andere ist jeder selbst verantwortlich.'), done: has('sperrzone'), optional: true },
+    { id: 'treff', icon: '📍', title: t('Startpunkt'), text: t('Hier starten alle. Die Hunter warten hier, bis der Vorsprung vorbei ist.'), done: has('treffpunkt') },
+    { id: 'klein', icon: '⏳', title: t('Kleiner werden'), text: t('Soll das Spielfeld im Spiel kleiner werden? Vor den Fluchtpunkten festlegen.'), done: shrink !== 'aus', optional: true },
+    ...(config.exit.enabled ? [{ id: 'exit', icon: '🏁', title: t('Fluchtpunkt'), text: t('Mindestens 4 Kandidaten in der kleinsten Zone. Kurz vor Schluss wählt die App einen, nur die Spieler sehen ihn.'), done: features.filter((f) => f.properties.kind === 'exit').length >= 4 }] : []),
+    { id: 'gefahr', icon: '⚠️', title: t('Gefahren'), text: t('Nur sehr gefährliche Orte: Autobahnen, Gleise, grosse Gewässer.'), done: has('sperrzone'), optional: true },
     { id: 'fertig', icon: '✅', title: t('Prüfen'), text: t('Hier siehst du, ob die Karte bereit ist.'), done: !issues.some((i) => i.level === 'error') },
   ];
   // stepIdx -1: alle Schritte zugeklappt.
@@ -1008,7 +1008,7 @@ export default function MapEditorPage() {
   /** Empfehlung je Schritt, mit einem Knopf, der sie gleich umsetzt. */
   const stepRec = (sid: string) => {
     if (sid === 'feld') return <Recommend text={t('Ein Kreis mit etwa {0} um deinen Standort (oder um die Kartenmitte).', { 0: kmText(recKm2) })} done={km2 > 0 && Math.abs(km2 - recKm2) / recKm2 < 0.25} onApply={() => quickField(recKm2, 'kreis')} />;
-    if (sid === 'treff') return <Recommend text={t('Ein bekannter Ort mitten im Spielfeld, z. B. ein Platz oder Bahnhof. „Automatisch“ setzt ihn in die Mitte.')} done={has('treffpunkt')} onApply={field1 ? autoPoints : undefined} />;
+    if (sid === 'treff') return <Recommend text={t('Ein bekannter Ort im Spielfeld, z. B. ein Platz.')} done={has('treffpunkt')} onApply={field1 ? autoPoints : undefined} />;
     if (sid === 'klein') return <Recommend text={shrinkRec === 'aus' ? t('Bei kurzen Spielen: nie kleiner werden.') : t('Automatisch kleiner werden, so treffen sich am Schluss alle.')} done={shrink === shrinkRec} onApply={() => setZone('shrink_mode', shrinkRec)} />;
     if (sid === 'exit') return <Recommend text={t('4 Fluchtpunkte automatisch setzen lassen.')} done={exitCount >= 4} onApply={field1 ? () => autoExits(4) : undefined} />;
     if (sid === 'gefahr') return <Recommend text={t('Gefahrenstellen automatisch vorschlagen lassen und alle übernehmen.')} done={dangerCount > 0} onApply={field1 && !hazardBusy ? (hazards && hazards.length ? () => takeHazards(hazards) : loadHazards) : undefined} />;
@@ -1030,7 +1030,7 @@ export default function MapEditorPage() {
         <>
           <div className="wiz-prog"><i className="ok" /><i className="ok" /><i className="ok" /><i className="ok" /><i className="on" /></div>
           <h2 className="wiz-q">{t('Wo spielt ihr?')}</h2>
-          <p className="wiz-s">{t('Wir legen ein Spielfeld in der passenden Grösse um dich. Gefahren schlagen wir vor, du prüfst sie.')}</p>
+          <p className="wiz-s">{t('Spielfeld in passender Grösse um dich, mit Vorschlägen für Gefahren.')}</p>
         </>
       )}
       {!editable && <div className="notice">{t('Das Spiel läuft: die Karte ist gesperrt.')}</div>}
@@ -1164,7 +1164,7 @@ export default function MapEditorPage() {
                               <NumberRow label={t('Kleiner um (% Fläche je Schritt)')} value={config.zone.auto_shrink_percent} min={1} max={80} step={5} onChange={(v) => setZone('auto_shrink_percent', v)} />
                             )}
                             <NumberRow label={t('Vorher ankündigen (Minuten)')} value={config.zone.shrink_announce_minutes} min={0} max={limits['zone.shrink_announce_minutes']?.max ?? 1440} step={5} onChange={(v) => setZone('shrink_announce_minutes', v)} />
-                            {shrink === 'auto' && <div className="muted small">{t('Es wird Richtung Fluchtpunkt kleiner (ohne Fluchtpunkt Richtung Mitte).')}</div>}
+                            {shrink === 'auto' && <div className="muted small">{t('Wird Richtung Fluchtpunkt kleiner (sonst Richtung Mitte).')}</div>}
                             {shrink === 'manuell' && phases > 1 && (
                               <div className="stack">
                                 {Array.from({ length: phases - 1 }, (_, i) => i + 2).map((p) => {
@@ -1194,7 +1194,7 @@ export default function MapEditorPage() {
                       {cur?.id === 'gefahr' && (
                         <>
                         <button onClick={loadHazards} disabled={!field1 || hazardBusy}>{hazardBusy ? t('Suche …') : t('🔎 Gefahrenstellen automatisch vorschlagen')}</button>
-                        <div className="notice warning small">{t('Die automatischen Vorschläge kommen aus OpenStreetMap und sind nie vollständig. Es kann weitere Gefahren geben, z. B. Baustellen, neue Strassen, Gleise, Gewässer oder Privatgrund. Schau dir das Spielfeld selbst an und ergänze fehlende Stellen von Hand.')}</div>
+                        <div className="notice warning small">{t('Vorschläge aus OpenStreetMap, nie vollständig.')} <Info title={t('Gefahren-Vorschläge')} text={'Die automatischen Vorschläge kommen aus OpenStreetMap und sind nie vollständig. Es kann weitere Gefahren geben, z. B. Baustellen, neue Strassen, Gleise, Gewässer oder Privatgrund. Schau dir das Spielfeld selbst an und ergänze fehlende Stellen von Hand.'} /></div>
                         {hazards && hazards.length > 0 && (
                           <div className="stack">
                             <div className="row"><strong className="spacer">{hazards.length} {t('Vorschläge')}</strong><button className="small primary" onClick={() => takeHazards(hazards)}>{t('Alle übernehmen')}</button></div>
@@ -1321,7 +1321,7 @@ function ZoneProps({ sel, editable, phases, unitLabel, update, remove, close }: 
         <h2 className="spacer" style={{ margin: 0 }}>{p.kind === 'sperrzone' ? restrictedInfo(p.restricted_type).icon : ICON[p.kind]} {ZONE_INFO[p.kind].label} <Info title={ZONE_HELP[p.kind].title} text={ZONE_HELP[p.kind].text} /></h2>
         <button className="ghost small" onClick={close} aria-label={t('Schliessen')}>✕</button>
       </div>
-      {editable && !isPoint && <div className="muted small">{t('Ecken ziehen zum Ändern, Mitte einer Kante ziehen für eine neue Ecke, ganze Zone verschieben mit Ziehen.')}</div>}
+      {editable && !isPoint && <div className="muted small">{t('Ecken ziehen ändert die Form, Kantenmitte ziehen gibt eine neue Ecke.')}</div>}
       {editable && isPoint && <div className="muted small">{t('Zum Verschieben das Symbol gedrückt halten und ziehen.')}</div>}
       {!isPoint && (
         <label className="field">

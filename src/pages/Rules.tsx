@@ -94,7 +94,7 @@ export default function RulesPage() {
       </div>
       {pausedByHost && editable && (
         <div className="notice" style={{ marginBottom: 12 }}>
-          {t('Das Spiel ist pausiert. Ändere nur, was wirklich nötig ist. Die Spielzeit zählt weiterhin ab dem Start; Zeiten, die schon vorbei sind, ändern sich nicht mehr. Alle bekommen eine Meldung.')}
+          {t('Spiel pausiert. Nur Nötiges ändern, alle bekommen eine Meldung.')}
         </div>
       )}
       {!editable && (

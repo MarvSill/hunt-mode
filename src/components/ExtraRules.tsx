@@ -21,7 +21,7 @@ export default function ExtraRules({ rules, readOnly, onChange, bare }: Props) {
   return (
     <div className={bare ? 'stack' : 'card stack'}>
       {!bare && <h2 style={{ margin: 0 }}>{t('Eigene Zusatzregeln')}</h2>}
-      {!readOnly && <p className="muted small" style={{ margin: 0 }}>{t('Alles, was die App nicht kennt, z. B. „Kein Taxi nach 22 Uhr“ oder „Hunter tragen Warnweste“. Alle sehen diese Regeln in der Lobby und im Spiel.')}</p>}
+      {!readOnly && <p className="muted small" style={{ margin: 0 }}>{t('Was die App nicht kennt, z. B. „Hunter tragen Warnweste“.')}</p>}
       {rules.length > 0 ? (
         <ol className="extra-rules">
           {rules.map((r, i) => (

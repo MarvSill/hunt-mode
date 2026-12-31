@@ -52,7 +52,7 @@ function SafetyWaiting({ s, act }: { s: GameState; act: PanelProps['act'] }) {
   return (
     <div className="card stack" role="status" style={{ marginBottom: 8, borderColor: 'var(--warn, #d29922)' }}>
       <strong style={{ fontSize: 18 }}>⏳ {t('Warten auf alle')}</strong>
-      <span className="small">{t('Der Vorsprung startet automatisch, sobald alle Spieler und Hunter den Sicherheitshinweis bestätigt haben. Bis dahin steht die Zeit still.')}</span>
+      <span className="small">{t('Der Vorsprung startet, sobald alle bestätigt haben.')}</span>
       {missing.length > 0 && (
         <div className="small">{t('Fehlt noch: {0}', { 0: missing.map((id) => nameTag(s, id)).join(', ') })}</div>
       )}

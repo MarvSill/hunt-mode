@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GameState, Participant } from '../lib/engine';
+import type { GameState } from '../lib/engine';
 import { t } from '../i18n';
 
 export interface PanelProps {
@@ -7,12 +7,6 @@ export interface PanelProps {
   now: number;
   act: (fn: () => Promise<unknown>, okText?: string) => Promise<boolean>;
   pos: { lat: number; lng: number } | null;
-}
-
-export function byId(s: GameState) {
-  const m = new Map<string, Participant>();
-  for (const p of s.participants) m.set(p.id, p);
-  return m;
 }
 
 export function nameOf(s: GameState, id: string | null | undefined) {

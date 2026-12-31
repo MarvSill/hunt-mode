@@ -407,6 +407,3 @@ export function translateServer(text: string | null | undefined): string {
   }
   return text;
 }
-
-/** Für Tests: alle Muster. */
-export const SERVER_RULES = RULES;

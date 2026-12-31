@@ -192,20 +192,10 @@ export const SOURCE_LABELS: Record<string, string> = lazy({
   challenge: 'Aufgabe', device_switch: 'Gerätewechsel',
 });
 
-export const PENALTY_LABELS: Record<string, string> = lazy({
-  verwarnung: 'Verwarnung', straf_speedhunt: '15 min live', disqualifikation: 'Disqualifikation', catch: 'Als gefangen werten',
-  live_standort: '15 min live', sofort_ping: 'Sofort-Ping',
-});
-
 export const ITEM_LABELS: Record<string, string> = lazy({
   regeneration: 'Regeneration', hunter_erfragen: 'Hunter-Standorte', naehe_radar: 'Nähe-Radar', catch_free: 'Schutzschild', fake_ping: 'Fake-Ping',
   hotel: 'Hotel', wahl: 'Joker nach Wahl',
 });
-
-/** Eigenes Zeichen für jeden Joker. */
-export const ITEM_ICONS: Record<string, string> = {
-  regeneration: '🔋', hunter_erfragen: '🔭', naehe_radar: '📡', catch_free: '🛡️', fake_ping: '🎭', hotel: '🏨', wahl: '🎲',
-};
 
 /** Was ein Joker oder Bonus bewirkt, in einem Satz. */
 export const ITEM_HELP: Record<string, string> = lazy({
@@ -237,12 +227,4 @@ export function countdown(targetIso: string | null | undefined, nowMs: number) {
   s -= m * 60;
   const pad = (n: number) => String(n).padStart(2, '0');
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
-
-export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 6371000;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(x));
 }

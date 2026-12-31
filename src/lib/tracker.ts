@@ -193,15 +193,3 @@ export function useTracker(gameId: string | undefined, enabled: boolean, kick = 
 
   return info;
 }
-
-// Einmalige Position (für Fang, Notfall).
-export function currentPosition(timeoutMs = 8000): Promise<{ lat: number; lng: number; acc: number } | null> {
-  return new Promise((resolve) => {
-    if (!('geolocation' in navigator)) return resolve(null);
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 10000 },
-    );
-  });
-}

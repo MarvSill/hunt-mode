@@ -312,3 +312,7 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Ping-Abstand kurzer Spiele (Marvin): unter 20 min alle 3 min, 20 bis unter 30 min alle 4 min, ab 30 min alle 5 min.
 - 2026-12-31 Karte fertig: Knopf heisst „Karte fertig · Mitspieler einladen“ (statt „Passt so: Freunde einladen“).
 - 2026-12-31 Probelauf mit Vorspulen entfernt (Marvin: bringt nichts): kein Knopf mehr in der Lobby, keine Vorspul-Knöpfe im Spiel. Server-Teil bleibt unbenutzt stehen.
+- 2026-12-31 Farben (Marvin): Knöpfe, Auswahl, aktive Reiter, Fortschritt und Helfer in Orange (`--accent`, `--grad`). Rot nur für Wichtiges: SOS, Fehler, Gefahr, Live-Anzeigen, Hunter auf der Karte, Zähler für Ungelesenes.
+- 2026-12-31 Helfer beim Erstellen entfernt (selbsterklärend). Das „?“ auf der Startseite (So funktioniert's) bleibt.
+- 2026-12-31 Texte (Marvin): sichtbare Erklärungen kurz und nur das Nötige, Ergänzendes unter dem „i“. Sicherheits- und Datenschutztexte bleiben vollständig.
+- 2026-12-31 Aufgeräumt: ungenutzte Funktionen, ungenutzte CSS-Regeln (76) und nicht mehr gebrauchte Übersetzungen entfernt.

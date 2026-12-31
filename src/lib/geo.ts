@@ -46,11 +46,6 @@ export function fieldOfPhase(features: MapFeature[], phase: number): Area | null
   return unionAll(chosen.map(asArea));
 }
 
-/** Höchste gezeichnete Phase. */
-export function maxPhase(features: MapFeature[]): number {
-  return features.reduce((m, f) => (f.properties.kind === 'spielfeld' ? Math.max(m, f.properties.day_index ?? 1) : m), 0);
-}
-
 /** Fläche auf einen Container zuschneiden; null, wenn nichts übrig bleibt. */
 export function clipTo(shape: Area, container: Area): Area | null {
   const r = intersect(featureCollection([shape, container])) as Area | null;

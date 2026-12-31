@@ -31,7 +31,7 @@ export default function AlarmSettingsBox({ hunter = false }: { hunter?: boolean 
           <button className="small" onClick={openAppSettings}>{t('Einstellungen öffnen')}</button>
         </div>
       )}
-      <div className="muted small">{hunter ? t('Bei wichtigen Meldungen (neuer Ping, Blitzjagd, Nachricht, Notfall) klingelt und vibriert dein Handy.') : isNative ? t('Bei jedem Ping und jeder Blitzjagd klingelt und vibriert dein Handy, und die Meldung erscheint, auch wenn die App im Hintergrund ist.') : t('Bei jedem Ping und jeder Blitzjagd klingelt und vibriert dein Handy, und die Meldung erscheint. Das gilt nur für dieses Handy und solange die App offen ist.')}</div>
+      <div className="muted small">{hunter ? t('Bei wichtigen Meldungen (neuer Ping, Blitzjagd, Nachricht, Notfall) klingelt und vibriert dein Handy.') : isNative ? t('Bei jedem Ping und jeder Blitzjagd klingelt und vibriert dein Handy, auch im Hintergrund.') : t('Bei jedem Ping und jeder Blitzjagd klingelt und vibriert dein Handy, solange die App offen ist.')}</div>
       <label className="check">
         <input type="checkbox" checked={s.sound} onChange={(e) => put({ ...s, sound: e.target.checked })} />
         <span>{t('Klingelton')}</span>

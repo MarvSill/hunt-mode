@@ -85,7 +85,7 @@ export default function QuickSettings({ config, onChange }: Props) {
         <Duration label={t('Spielzeit (nach dem Vorsprung)')} value={g.duration_minutes} min={15} max={20160} onChange={setDuration} />
         <Duration label={t('Vorsprung der Spieler')} value={config.start.head_start_minutes} min={0} max={600}
           onChange={(v) => set('start', 'head_start_minutes', v)} />
-        <div className="muted small">{t('Zuerst läuft der Vorsprung, danach beginnt die Spielzeit. Das ganze Spiel dauert {0}. Es endet pünktlich, ohne Nachspielzeit.', { 0: formatMinutes(config.start.head_start_minutes + g.duration_minutes) })}</div>
+        <div className="muted small">{t('Erst Vorsprung, dann Spielzeit. Insgesamt {0}.', { 0: formatMinutes(config.start.head_start_minutes + g.duration_minutes) })}</div>
         <Toggle label={t('Hunter warten am Startpunkt während des Vorsprungs')} value={config.start.hunters_must_stay_in_hq}
           onChange={(v) => set('start', 'hunters_must_stay_in_hq', v)} />
       </Box>
@@ -93,7 +93,7 @@ export default function QuickSettings({ config, onChange }: Props) {
       <Box {...rec(recs.pings)} title={t('Pings')} icon="📍" summary={t('alle {0}', { 0: formatMinutes(config.ping.interval_minutes) })} info={SETTING_HELP.pings}>
         <Duration label={t('Ping alle')} value={config.ping.interval_minutes} min={1} max={lim('ping.interval_minutes', 720)}
           onChange={(v) => onChange(withPingInterval(config, v))} />
-        <div className="muted small">{t('Sobald der Vorsprung vorbei ist, kommt sofort der erste Ping. Danach im eingestellten Abstand.')}</div>
+        <div className="muted small">{t('Erster Ping direkt nach dem Vorsprung.')}</div>
         <Toggle label={t('Hunter sehen, wann der nächste Ping kommt')} value={config.ping.reveal_schedule_to_taskforce}
           onChange={(v) => set('ping', 'reveal_schedule_to_taskforce', v)} />
       </Box>
@@ -108,7 +108,7 @@ export default function QuickSettings({ config, onChange }: Props) {
               onChange={(v) => set('speedhunt', 'queries', v)} />
             <Duration label={t('Höchstdauer einer Blitzjagd')} value={blitzMinutes(config)} min={1} max={1440}
               onChange={(v) => set('speedhunt', 'max_minutes', v === autoBlitzMinutes(config.ping.interval_minutes) ? 0 : v)} />
-            <div className="muted small">{t('Blitzjagden starten nur die Hunter. Ist die Zeit vorbei, verfallen die übrigen Abfragen.')}</div>
+            <div className="muted small">{t('Nur die Hunter starten Blitzjagden. Danach verfallen übrige Abfragen.')}</div>
           </>
         )}
       </Box>
@@ -125,7 +125,7 @@ export default function QuickSettings({ config, onChange }: Props) {
               onChange={(v) => set('exit', 'reveal_minutes_before_end', v)} />
             <Duration label={t('Danach höchstens (bis alle da sind)')} value={config.exit.arrival_deadline_offset_minutes} min={5} max={240}
               onChange={(v) => set('exit', 'arrival_deadline_offset_minutes', v)} />
-            <div className="muted small">{t('Der Fluchtpunkt öffnet, wenn die Spielzeit abgelaufen ist. Dann geht das Spiel weiter, bis alle Spieler gefangen oder angekommen sind, höchstens {0}. Wer dann nicht im Kreis war, hat verloren.', { 0: formatMinutes(config.exit.arrival_deadline_offset_minutes) })}</div>
+            <div className="muted small">{t('Öffnet am Ende der Spielzeit. Danach höchstens {0}, um anzukommen.', { 0: formatMinutes(config.exit.arrival_deadline_offset_minutes) })}</div>
           </>
         )}
       </Box>
@@ -134,7 +134,7 @@ export default function QuickSettings({ config, onChange }: Props) {
         <Toggle label={t('Joker im Spiel')} value={j.enabled} onChange={(v) => set('joker', 'enabled', v)} />
         {j.enabled && (
           <>
-            <div className="muted small">{t('Jeder Joker wird nach der eingestellten Spielzeit für alle Spieler freigeschaltet. Wirken tut er erst, wenn der Spieler ihn einsetzt.')}</div>
+            <div className="muted small">{t('Frei nach der eingestellten Zeit, wirkt erst beim Einsetzen.')}</div>
             {j.types.map((x, i) => (
               <div key={i} className="sub stack" style={{ gap: 4 }}>
                 <div className="row" style={{ flexWrap: 'nowrap' }}>
@@ -167,7 +167,7 @@ export default function QuickSettings({ config, onChange }: Props) {
       <Box {...rec(recs.transport)} title={t('Fortbewegung')} icon="🚌" summary={[config.transport.motorized_allowed && t('ÖV/Taxi/Auto'), config.transport.bikes_allowed && t('Velo/Trottinett')].filter(Boolean).join(' · ') || t('nur zu Fuss')}>
         <Toggle label={t('ÖV, Taxi und Auto erlaubt')} value={config.transport.motorized_allowed} onChange={(v) => set('transport', 'motorized_allowed', v)} />
         <Toggle label={t('Velo und Trottinett erlaubt')} value={config.transport.bikes_allowed} onChange={(v) => set('transport', 'bikes_allowed', v)} />
-        <div className="muted small">{t('Zu Fuss geht immer. Fahrten muss man nicht anmelden, und niemand wird dabei live gezeigt.')}</div>
+        <div className="muted small">{t('Zu Fuss geht immer.')}</div>
       </Box>
     </div>
   );

@@ -53,7 +53,7 @@ export function PlayerAlerts({ s, now, act, compact = false }: Pick<PanelProps, 
       {exit && (
         <div className={`notice ${exit.open ? 'success' : ''} stack`} role="status">
           <strong><Icon name="exit" size={18} /> {exit.open ? t('Fluchtpunkt offen: jetzt hin!') : t('Fluchtpunkt bekannt, aber noch zu')} · {exit.open ? t('noch {0}', { 0: countdown(exit.endAt, now) }) : t('öffnet in {0}', { 0: countdown(new Date(exit.openAt).toISOString(), now) })}</strong>
-          {!compact && <span className="small">{t('Er öffnet um {0}, wenn die Spielzeit abgelaufen ist. Wer bis {1} frei in den gestrichelten Kreis kommt, ist gerettet.', { 0: clock(new Date(exit.openAt).toISOString(), g.timezone), 1: clock(exit.endAt, g.timezone) })}</span>}
+          {!compact && <span className="small">{t('Öffnet um {0}. Wer bis {1} frei im Kreis ist, ist gerettet.', { 0: clock(new Date(exit.openAt).toISOString(), g.timezone), 1: clock(exit.endAt, g.timezone) })}</span>}
           {exit.open && cfg.exit.confirm !== 'geofence' && (
             <button className="primary" onClick={() => act(() => api.confirmExit(g.id), t('Am Fluchtpunkt!'))}>{t('Ich bin am Fluchtpunkt')}</button>
           )}

@@ -183,7 +183,7 @@ export function Ring({ pct, big, small, size = 92 }: { pct: number; big: ReactNo
       <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="43" stroke="var(--surface-3)" strokeWidth="9" fill="none" />
         <circle cx="50" cy="50" r="43" stroke="url(#hm-ring)" strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={`${270 * p} 270`} transform="rotate(-90 50 50)" />
-        <defs><linearGradient id="hm-ring"><stop offset="0" stopColor="#ff4d57" /><stop offset="1" stopColor="#ff7a45" /></linearGradient></defs>
+        <defs><linearGradient id="hm-ring"><stop offset="0" stopColor="#f26b1d" /><stop offset="1" stopColor="#ffa040" /></linearGradient></defs>
       </svg>
       <div className="ring-in"><div className="ring-big">{big}</div>{small && <div className="ring-small">{small}</div>}</div>
     </div>
