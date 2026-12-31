@@ -277,3 +277,5 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Karte zeichnen als Checkliste: alle Schritte untereinander mit Haken und Stand, der offene klappt auf, je eine Empfehlung mit Knopf; Prüfen immer unten.
 - 2026-12-31 Meine Spiele: auch aktuelle (nicht laufende) Spiele löschbar; in beiden Listen zur Seite wischen zeigt „Löschen“.
 - 2026-12-31 Meldungen oben im Spiel: auch nach oben wegwischen; sie bleiben kürzer (4 s, wichtige 8 s statt 7 s / 15 s).
+- 2026-12-31 Fenster unten (z. B. Beitreten mit Code) rücken über die Bildschirm-Tastatur, damit man sieht, was man eintippt (iPhone legt die Tastatur sonst darüber).
+- 2026-12-31 Spiel-Zeilen: Nochmal spielen und Löschen als kleine runde Knöpfe (Löschen rot getönt) statt umrandeter Knöpfe.

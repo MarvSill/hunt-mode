@@ -233,11 +233,11 @@ function GameRow({ g, me, onDelete }: { g: Game; me?: string; onDelete?: () => v
         <span style={{ marginTop: 6 }}><StatusChip status={g.status} /></span>
       </span>
       {done && (
-        <button type="button" className="ghost small" aria-label={t('Nochmal spielen')} title={t('Nochmal spielen')}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setReplay(true); }}><Icon name="replay" size={18} /></button>
+        <button type="button" className="row-act" aria-label={t('Nochmal spielen')} title={t('Nochmal spielen')}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setReplay(true); }}><Icon name="replay" size={17} /></button>
       )}
       {onDelete && (
-        <button type="button" className="ghost small" aria-label={t('Spiel löschen')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAsk(true); }}><Icon name="trash" size={18} /></button>
+        <button type="button" className="row-act del" aria-label={t('Spiel löschen')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAsk(true); }}><Icon name="trash" size={17} /></button>
       )}
       <span className="chev"><Icon name="chevron" size={19} /></span>
     </Link>
