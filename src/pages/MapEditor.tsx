@@ -925,7 +925,7 @@ export default function MapEditorPage() {
     cancelDraw();
     setSelected(null);
     setMsg(null);
-    setStepIdx(Math.max(0, i));
+    setStepIdx(Math.max(-1, i));
   }
 
   // Neues Spiel, Schritt 4: „Spielfeld um mich“ legt Spielfeld, Startpunkt und Fluchtpunkte selbst und schlägt Gefahren vor.
@@ -948,6 +948,16 @@ export default function MapEditorPage() {
     quickField(km2, 'kreis');
     setAutoRest(true);
   }
+
+  // Neues Spiel: sobald es ein Spielfeld gibt, setzt die App selbst 4 Fluchtpunkte (einmal; ändern geht jederzeit).
+  const autoExitDone = useRef(false);
+  const hasField = !!fieldOfPhase(features, 1);
+  const exitsNow = features.filter((f) => f.properties.kind === 'exit').length;
+  useEffect(() => {
+    if (!setup || !editable || autoExitDone.current || autoRest || !config?.exit.enabled || !hasField) return;
+    autoExitDone.current = true;
+    if (exitsNow === 0) autoExits(4);
+  }, [hasField, autoRest, config?.exit.enabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!game || !config) {
     return <div className="app">{msg ? <div className="notice error">{msg.text}</div> : <Loader inline />}</div>;
@@ -980,7 +990,8 @@ export default function MapEditorPage() {
     { id: 'gefahr', icon: '⚠️', title: t('Gefahren'), text: t('Nur aussergewöhnlich gefährliche Orte: Autobahnen, Bahngleise, grosse Gewässer. Unterführungen und Brücken bleiben frei. Für alles andere ist jeder selbst verantwortlich.'), done: has('sperrzone'), optional: true },
     { id: 'fertig', icon: '✅', title: t('Prüfen'), text: t('Hier siehst du, ob die Karte bereit ist.'), done: !issues.some((i) => i.level === 'error') },
   ];
-  const cur = steps[Math.min(stepIdx, steps.length - 1)];
+  // stepIdx -1: alle Schritte zugeklappt.
+  const cur = stepIdx < 0 ? null : steps[Math.min(stepIdx, steps.length - 1)];
   const exitCount = features.filter((f) => f.properties.kind === 'exit').length;
   const dangerCount = features.filter((f) => f.properties.kind === 'sperrzone').length;
   const shrinkRec: 'aus' | 'auto' = config.game.duration_minutes <= 120 ? 'aus' : 'auto';
@@ -1008,7 +1019,10 @@ export default function MapEditorPage() {
   return (
     <div className="app wide map-editor">
       <div className="topbar">
-        <Link to={`/spiel/${id}`} className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>
+        {setup
+          // Neues Spiel: ein Schritt zurück (Schritt 4), die Karte wird vorher gespeichert.
+          ? <button type="button" className="button ghost back" aria-label={t('Zurück')} onClick={async () => { if (!dirty || (await save())) navigate(`/neu?spiel=${id}`, { replace: true }); }}><Icon name="back" /></button>
+          : <Link to={`/spiel/${id}`} className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>}
         <h1 className={setup ? 'wiz-title' : undefined}>{setup ? t('Neues Spiel · {0} von {1}', { 0: 5, 1: 5 }) : t('Karte')}</h1>
         {editable && !setup && <button className="primary small" onClick={save} disabled={busy || !dirty || !loaded}>{busy ? t('Speichere …') : dirty ? t('Speichern') : t('Gespeichert')}</button>}
       </div>
@@ -1079,7 +1093,7 @@ export default function MapEditorPage() {
               const open = i === stepIdx;
               return (
                 <div key={st.id} className={`cl-item${open ? ' open' : ''}${st.done ? ' done' : ''}`}>
-                  <button type="button" className="cl-row" aria-expanded={open} onClick={() => goStep(i)}>
+                  <button type="button" className="cl-row" aria-expanded={open} onClick={() => (open ? goStep(-1) : goStep(i))}>
                     <span className="cl-mark">{st.done ? <Icon name="check" size={16} /> : i + 1}</span>
                     <span className="spacer">
                       <span className="cl-title">{st.title}{st.optional ? <span className="muted small"> · {t('freiwillig')}</span> : null}</span>
@@ -1091,7 +1105,7 @@ export default function MapEditorPage() {
                     <div className="cl-body stack">
                       <div className="muted small">{st.text} <Info title={st.title} text={STEP_HELP[st.id]} /></div>
                       {stepRec(st.id)}
-          {cur.id === 'feld' && (
+          {cur?.id === 'feld' && (
                         <>
                           <div className="small">
                             <strong>✨ {t('Empfohlene Fläche: etwa {0}', { 0: kmText(recKm2) })}</strong> <Info title={t('Empfohlene Fläche')} text={t('Berechnet aus Ping-Abstand ({0}), Anzahl Pings, Anzahl Hunter ({1}) und Fortbewegung. Das ist nur ein Richtwert: die passende Grösse hängt auch von der Umgebung ab (Häuser, Wald, Wasser, Strassen). Du kannst die Fläche jederzeit selbst anpassen.', { 0: formatMinutes(config.ping.interval_minutes), 1: config.roles.hunters_max })} />
@@ -1118,7 +1132,7 @@ export default function MapEditorPage() {
                         </>
                       )}
 
-                      {cur.id === 'treff' && (
+                      {cur?.id === 'treff' && (
                         <>
                           <button className="primary" onClick={meetHere} disabled={!field1 || !me}>{t('📍 Hier (mein Standort)')}</button>
                           <button onClick={autoPoints} disabled={!field1}>{t('✨ Automatisch')}</button>
@@ -1127,7 +1141,7 @@ export default function MapEditorPage() {
                         </>
                       )}
 
-                      {cur.id === 'exit' && (
+                      {cur?.id === 'exit' && (
                         <>
                           <button className="primary" onClick={() => autoExits(4)} disabled={!field1}>{t('✨ 4 Fluchtpunkte automatisch')}</button>
                           <button onClick={draw({ kind: 'exit', tool: 'Marker' })} disabled={!field1}>{t('👆 Fluchtpunkte selbst setzen')}</button>
@@ -1135,7 +1149,7 @@ export default function MapEditorPage() {
                         </>
                       )}
 
-                      {cur.id === 'klein' && (
+                      {cur?.id === 'klein' && (
                         <>
                         <div className="chips">
                           {([['aus', t('Nie')], ['auto', t('Automatisch')], ['manuell', t('Selbst zeichnen')]] as const).map(([v, t]) => (
@@ -1177,7 +1191,7 @@ export default function MapEditorPage() {
                         </>
                       )}
 
-                      {cur.id === 'gefahr' && (
+                      {cur?.id === 'gefahr' && (
                         <>
                         <button onClick={loadHazards} disabled={!field1 || hazardBusy}>{hazardBusy ? t('Suche …') : t('🔎 Gefahrenstellen automatisch vorschlagen')}</button>
                         <div className="notice warning small">{t('Die automatischen Vorschläge kommen aus OpenStreetMap und sind nie vollständig. Es kann weitere Gefahren geben, z. B. Baustellen, neue Strassen, Gleise, Gewässer oder Privatgrund. Schau dir das Spielfeld selbst an und ergänze fehlende Stellen von Hand.')}</div>

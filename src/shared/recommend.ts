@@ -26,10 +26,14 @@ export const recHunters = (players: number) => (players <= 1 ? 2 : players === 2
 /** Spielzeit: 30 min pro Spieler. Mehr Hunter ändern die Zeit nicht, nur die Grösse des Spielfelds (Formel). */
 export const recDuration = (players: number) => 30 * Math.max(1, players);
 export const recHeadStart = (d: number) => (d <= 90 ? 5 : d <= 180 ? 10 : d <= 360 ? 15 : d <= 720 ? 20 : 30);
-export const recPing = (d: number) => (d <= 90 ? 10 : d <= 180 ? 15 : d <= 360 ? 20 : d <= 720 ? 30 : 45);
-export const recBlitzCount = (d: number) => (d <= 90 ? 3 : d <= 360 ? 4 : 5);
-export const recExit = (d: number) => d > 120;
-export const recExitReveal = (d: number) => (d <= 180 ? 20 : d <= 720 ? 30 : 60);
+export const recPing = (d: number) => (d <= 45 ? 5 : d <= 90 ? 10 : d <= 180 ? 15 : d <= 360 ? 20 : d <= 720 ? 30 : 45);
+/** So viele Blitzjagden wie Spieler (nie zweimal hintereinander dieselbe Person). */
+export const recBlitzCount = (players: number) => Math.max(1, players);
+/** Fluchtpunkt immer an (abschaltbar); die App setzt auf der Karte selbst 4 Kandidaten. */
+export const recExit = (_d: number) => true;
+/** Zeit bis alle am Fluchtpunkt sind (nach Spielende): kurze Spiele 30 min, sonst 60 min. */
+export const recExitArrive = (d: number) => (d <= 60 ? 30 : 60);
+export const recExitReveal = (d: number) => (d <= 60 ? 10 : d <= 180 ? 20 : d <= 720 ? 30 : 60);
 export const recFootOnly = (d: number) => d <= 120;
 
 /**
@@ -91,15 +95,15 @@ export function recommendations(c: GameConfig): Record<RecKey, Rec> {
       }),
     },
     blitz: {
-      text: t('{0} Blitzjagden im Spiel, je {1} Abfragen, höchstens {2}.', { 0: recBlitzCount(d), 1: recommendedQueries(c.ping.interval_minutes), 2: durationText(autoBlitzMinutes(c.ping.interval_minutes)) }),
-      matches: c.speedhunt.enabled && (c.speedhunt.quota_per_day[0] ?? 0) === recBlitzCount(d) && c.speedhunt.queries === recommendedQueries(c.ping.interval_minutes) && c.speedhunt.max_minutes === 0,
-      apply: (x) => edit(x, (n) => { n.speedhunt.enabled = true; n.speedhunt.quota_per_day = [recBlitzCount(d)]; n.speedhunt.queries = recommendedQueries(n.ping.interval_minutes); n.speedhunt.max_minutes = 0; }),
+      text: t('{0} Blitzjagden im Spiel, je {1} Abfragen, höchstens {2}.', { 0: recBlitzCount(p), 1: recommendedQueries(c.ping.interval_minutes), 2: durationText(autoBlitzMinutes(c.ping.interval_minutes)) }),
+      matches: c.speedhunt.enabled && (c.speedhunt.quota_per_day[0] ?? 0) === recBlitzCount(p) && c.speedhunt.queries === recommendedQueries(c.ping.interval_minutes) && c.speedhunt.max_minutes === 0,
+      apply: (x) => edit(x, (n) => { n.speedhunt.enabled = true; n.speedhunt.quota_per_day = [recBlitzCount(n.roles.players_max)]; n.speedhunt.queries = recommendedQueries(n.ping.interval_minutes); n.speedhunt.max_minutes = 0; }),
     },
     exit: recExit(d)
       ? {
-        text: t('Mit Fluchtpunkt: bekannt {0} vor Schluss, danach höchstens 60 min bis alle da sind.', { 0: durationText(recExitReveal(d)) }),
-        matches: c.exit.enabled && c.exit.reveal_minutes_before_end === recExitReveal(d) && c.exit.arrival_deadline_offset_minutes === 60,
-        apply: (x) => edit(x, (n) => { n.exit.enabled = true; n.exit.reveal_minutes_before_end = recExitReveal(d); n.exit.arrival_deadline_offset_minutes = 60; }),
+        text: t('Mit Fluchtpunkt: bekannt {0} vor Schluss, danach höchstens {1} bis alle da sind.', { 0: durationText(recExitReveal(d)), 1: durationText(recExitArrive(d)) }),
+        matches: c.exit.enabled && c.exit.reveal_minutes_before_end === recExitReveal(d) && c.exit.arrival_deadline_offset_minutes === recExitArrive(d),
+        apply: (x) => edit(x, (n) => { n.exit.enabled = true; n.exit.reveal_minutes_before_end = recExitReveal(d); n.exit.arrival_deadline_offset_minutes = recExitArrive(d); }),
       }
       : {
         text: t('Bei kurzen Spielen ohne Fluchtpunkt: wer bis zum Schluss frei bleibt, gewinnt.'),

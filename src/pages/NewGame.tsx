@@ -6,7 +6,7 @@ import ExtraRules from '../components/ExtraRules';
 import Icon from '../components/Icon';
 import IssueList from '../components/IssueList';
 import QuickSettings from '../components/QuickSettings';
-import { createGame, diffConfig } from '../lib/games';
+import { createGame, diffConfig, updateConfig, updateGameSetup } from '../lib/games';
 import { replayWithPeople } from '../lib/friends';
 import { db, errorText } from '../lib/supabase';
 import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config';
@@ -18,7 +18,7 @@ import { validateConfig } from '../shared/validation';
 import { fitTimes } from '../shared/timeRules';
 import { t, lazy } from '../i18n';
 import { Recommend } from '../components/ui';
-import { applyAll, recDuration, recommendations, recSplit } from '../shared/recommend';
+import { applyAll, recBlitzCount, recDuration, recommendations, recSplit } from '../shared/recommend';
 
 /** Kurze Spiele zuerst: die meisten Gruppen fangen klein an. */
 const ORDER = ['schnell_90min', 'stadtabend_3h', 'wochenende_24h'];
@@ -43,6 +43,14 @@ const GUIDE: GuideStep[] = lazy([
 ]);
 
 /** Datum und Uhrzeit getrennt (das kombinierte Feld ist auf dem Handy zu breit). */
+/** ISO-Zeit als Wert für date/time-Felder (Ortszeit). */
+function toLocal(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 function splitLocal(v: string): [string, string] {
   const [d, tm] = v.split('T');
   return [d ?? '', (tm ?? '').slice(0, 5)];
@@ -53,9 +61,12 @@ export default function NewGamePage() {
   const { session } = useAuth();
   const [params] = useSearchParams();
   const fromGame = params.get('von');
+  /** Zurück von der Karte (Schritt 5): das schon erstellte Spiel weiter bearbeiten statt ein neues zu erstellen. */
+  const editGame = params.get('spiel');
+  const editBase = useRef<GameConfig | null>(null);
   const [name, setName] = useState('');
   /** Erstellen in kurzen Schritten: 1 Name, 2 Personen, 3 Zeit, 4 So spielt ihr, 5 Karte (eigene Seite). */
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(editGame ? 4 : 1);
   /** Zeit selbst gewählt? Sonst schlägt Schritt 3 die passende Zeit vor (30 min pro Spieler). */
   const timeTouched = useRef(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -90,13 +101,26 @@ export default function NewGamePage() {
   useEffect(() => {
     const uid = session?.user.id;
     if (!uid) return;
-    let q = db().from('games').select('id,name,preset_id,config_json,group_id');
-    q = fromGame ? q.eq('id', fromGame) : q.eq('host_id', uid).order('created_at', { ascending: false }).limit(1);
+    let q = db().from('games').select('id,name,preset_id,config_json,group_id,start_at');
+    const one = editGame ?? fromGame;
+    q = one ? q.eq('id', one) : q.eq('host_id', uid).order('created_at', { ascending: false }).limit(1);
     void q.then(({ data }) => {
-      const g = (data ?? [])[0] as { id: string; name: string; preset_id: string | null; config_json: unknown; group_id: string | null } | undefined;
+      const g = (data ?? [])[0] as { id: string; name: string; preset_id: string | null; config_json: unknown; group_id: string | null; start_at: string | null } | undefined;
       if (!g || touched.current) return;
       const cfg = parseConfig(g.config_json);
       cfg.game.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || cfg.game.timezone;
+      if (editGame) {
+        // Alles wie gerade eingestellt: Name, Leute, Zeit, Regeln, Startzeit.
+        editBase.current = cfg;
+        timeTouched.current = true;
+        setBaseline(cfg);
+        setConfig(cfg);
+        setPresetId(g.preset_id || 'eigenes');
+        setName(g.name);
+        setStartAt(toLocal(g.start_at));
+        if (g.group_id) setGroupId(g.group_id);
+        return;
+      }
       setBaseline(cfg);
       setConfig(cfg);
       setPresetId(g.preset_id && g.preset_id !== 'eigenes' && ORDER.includes(g.preset_id) ? g.preset_id : 'eigenes');
@@ -106,7 +130,7 @@ export default function NewGamePage() {
         if (g.group_id) setGroupId(g.group_id);
       }
     });
-  }, [session?.user.id, fromGame]);
+  }, [session?.user.id, fromGame, editGame]);
 
   function pickTemplate(tp: Template) {
     touched.current = true;
@@ -166,6 +190,8 @@ export default function NewGamePage() {
     const next = structuredClone(config);
     next.roles.players_max = Math.max(1, Math.min(100, players));
     next.roles.hunters_max = Math.max(1, Math.min(50, hunters));
+    // So viele Blitzjagden wie Spieler: zieht mit, solange sie nicht selbst geändert wurden.
+    if ((config.speedhunt.quota_per_day[0] ?? 0) === recBlitzCount(config.roles.players_max)) next.speedhunt.quota_per_day = [recBlitzCount(next.roles.players_max)];
     setConfig(next);
   }
 
@@ -187,6 +213,16 @@ export default function NewGamePage() {
     setError(null);
     setBusy(true);
     try {
+      if (editGame) {
+        await updateConfig(editGame, result.config, diffConfig(editBase.current ?? baseline, result.config));
+        await updateGameSetup(editGame, name.trim(), startAt ? new Date(startAt).toISOString() : null);
+        if (groupId) {
+          const { error: gErr } = await db().rpc('set_game_group', { p_game_id: editGame, p_group_id: groupId });
+          if (gErr) throw gErr;
+        }
+        navigate(`/spiel/${editGame}/karte?neu=1`, { replace: true });
+        return;
+      }
       const game = await createGame(
         name.trim(),
         presetId === 'eigenes' || changed ? 'eigenes' : presetId,

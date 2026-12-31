@@ -43,7 +43,7 @@ Live: https://marvsill.github.io/hunt-mode/ · Repo: github.com/MarvSill/hunt-mo
 - Bei jedem Ping und jeder Blitzjagd klingelt das Handy aller Spieler (Ton, Lautstärke, Vibration stellt jeder selbst ein).
 - Keinen Nähe-Alarm zwischen Spielern (entfernt).
 - Keine Strafen. SOS unterbricht das ganze Spiel und alarmiert alle. Fluchtpunkt: min. 4 Kandidaten, Wahl erst bei Bekanntgabe, nur Spieler sehen ihn.
-- Fluchtpunkt öffnet erst mit dem Ende der Spielzeit; danach läuft das Spiel, bis alle gefangen oder angekommen sind, höchstens die eingestellte Zeit. Ohne Fluchtpunkt: Ende mit der Spielzeit, wer frei ist, gewinnt.
+- Fluchtpunkt öffnet erst mit dem Ende der Spielzeit; danach läuft das Spiel, bis alle gefangen oder angekommen sind, höchstens die eingestellte Zeit. Ohne Fluchtpunkt: Ende mit der Spielzeit, wer frei ist, gewinnt. Fluchtpunkt ist standardmässig an (abschaltbar), die App setzt selbst 4 Kandidaten.
 - Spielfeld verlassen: sofort live und Alarm (kein Countdown). Gefahrenzonen: Countdown wie bisher.
 - Im Spiel nur Buchstaben statt Namen (Spieler A, B …, Hunter H1 …), überall. Namen nur in der Lobby.
 - Hunter können auf der Karte zeichnen (Stift); alle Hunter sehen und ändern es, Spieler nie.

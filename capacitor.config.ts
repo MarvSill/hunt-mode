@@ -20,6 +20,8 @@ const config: CapacitorConfig = {
     LocalNotifications: { iconColor: '#3fb950' },
     // Android: helle Symbole in Status- und Navigationsleiste (die App ist dunkel).
     SystemBars: { style: 'DARK' },
+    // Tastatur: die App wird kleiner, statt sich hoch- und runterschieben zu lassen.
+    Keyboard: { resize: 'native', resizeOnFullScreen: true },
   },
 };
 

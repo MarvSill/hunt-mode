@@ -152,3 +152,9 @@ export async function deleteTemplate(id: string) {
   const { error } = await db().from('config_templates').delete().eq('id', id);
   if (error) throw error;
 }
+
+/** Neues Spiel, zurück von der Karte: Name und geplante Startzeit ändern (nur vor dem Start). */
+export async function updateGameSetup(gameId: string, name: string, startAt: string | null) {
+  const { error } = await db().rpc('update_game_setup', { p_game_id: gameId, p_name: name, p_start_at: startAt });
+  if (error) throw error;
+}

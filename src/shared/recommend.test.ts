@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { configFromPreset } from './presets';
 import { validateConfig } from './validation';
-import { applyAll, recDuration, recommendations, recJokers, recSplit } from './recommend';
+import { applyAll, recBlitzCount, recDuration, recPing, recommendations, recJokers, recSplit } from './recommend';
 
 describe('Empfehlungen', () => {
   it('passen zu den Vorlagen', () => {
@@ -44,4 +44,6 @@ describe('Joker, Aufteilung und Zeit (mit Marvin abgestimmt)', () => {
     expect([3, 4, 5, 6, 7, 8, 9].map(s)).toEqual(['2H1S', '3H1S', '3H2S', '3H3S', '4H3S', '4H4S', '5H4S']);
   });
   it('Zeit: 30 min pro Spieler', () => expect([1, 2, 3].map(recDuration)).toEqual([30, 60, 90]));
+  it('Ping: 30 min alle 5, 1 h alle 10, 2 h alle 15', () => expect([30, 60, 120].map(recPing)).toEqual([5, 10, 15]));
+  it('Blitzjagden: so viele wie Spieler', () => expect([1, 2, 5].map(recBlitzCount)).toEqual([1, 2, 5]));
 });
