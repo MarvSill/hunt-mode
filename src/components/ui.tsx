@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Icon, { type IconName } from './Icon';
 import { STATUS_LABELS } from '../lib/games';
@@ -114,9 +114,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
+  const kb = useKeyboardInset(open);
   if (!open) return null;
   return (
-    <div className="sheet-bg" onClick={onClose}>
+    <div className="sheet-bg" style={kb ? { bottom: kb } : undefined} onClick={onClose}>
       <div className="bsheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="sheet-head"><h2>{title}</h2><button type="button" className="iconbtn" aria-label={t('Schliessen')} onClick={onClose}><Icon name="x" size={20} /></button></div>
@@ -124,6 +125,27 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       </div>
     </div>
   );
+}
+
+/**
+ * Höhe der Bildschirm-Tastatur. Auf dem iPhone schiebt die Tastatur die Seite nicht hoch, sondern liegt darüber;
+ * damit Fenster unten (Bottom-Sheets) über der Tastatur bleiben, rücken sie um diese Höhe nach oben.
+ */
+function useKeyboardInset(active: boolean) {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return;
+    const update = () => {
+      const h = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      setInset(h > 80 ? h : 0);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); setInset(0); };
+  }, [active]);
+  return inset;
 }
 
 /** Code-Eingabe mit einzelnen Kästchen (ein echtes Eingabefeld liegt darüber, damit Einfügen und Autofill gehen). */
