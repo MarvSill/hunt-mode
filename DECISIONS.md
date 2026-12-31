@@ -299,3 +299,9 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-31 Spiele auf der Startseite: keine Knöpfe mehr auf der Zeile; „Nochmal“ (vergangene) und „Löschen“ erscheinen nur beim Wischen nach links oder rechts.
 - 2026-12-31 Helfer („?“): kleine Figur mit Sprechblase; stellt sich in eine freie Lücke neben das gezeigte Element und verdeckt nie dieses, „Weiter“-Knöpfe, Kopf- oder Fussleiste; Tipp auf die Figur macht ihn klein. Nur sichtbare Elemente werden erklärt.
 - 2026-12-31 Probespiel: erster Ping beim Jagdbeginn, Joker-Text „Jeden Joker hat man höchstens einmal“.
+- 2026-12-31 Helfer: neue Figur (Späher im Kapuzenpulli mit leuchtendem Visier und Antenne, Farben der App), dunkle Sprechblase mit Farbverlauf-Rand statt weiss.
+- 2026-12-31 Tastatur in der Handy-App: die App wird kleiner (Capacitor Keyboard, resize native), die Seite lässt sich beim Tippen nicht mehr hoch- und runterschieben.
+- 2026-12-31 Ping-Abstand (Marvin): bis 45 min Spielzeit alle 5 min, bis 1½ h alle 10, bis 3 h alle 15, bis 6 h 20, bis 12 h 30, darüber 45.
+- 2026-12-31 Blitzjagden (Marvin): so viele wie Spieler (zieht beim Ändern der Spielerzahl mit). Nie zweimal hintereinander dieselbe Person bleibt.
+- 2026-12-31 Fluchtpunkt (Marvin): immer an (abschaltbar); auf der Karte setzt die App beim neuen Spiel selbst 4 Kandidaten, sobald es ein Spielfeld gibt. Bis 1 h: bekannt 10 min vor Schluss, danach höchstens 30 min bis alle da sind.
+- 2026-12-31 Neues Spiel, Karte (Schritt 5): Zurück-Pfeil führt zu Schritt 4 (die Karte wird vorher gespeichert); das Spiel wird dann nur aktualisiert, auch Name und Startzeit (Migration 0045 `update_game_setup`). Offene Schritte der Karte lassen sich wieder zuklappen.

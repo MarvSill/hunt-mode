@@ -1580,7 +1580,7 @@ export const fr: Record<string, string> = {
   "Bei {0} Spielzeit: {1} Vorsprung, die Hunter warten am Startpunkt.": "Pour {0} de jeu : {1} d’avance, les hunters attendent au point de départ.",
   "Bei {0} Spielzeit: Ping alle {1}, die Hunter sehen, wann er kommt.": "Pour {0} de jeu : ping toutes les {1}, les hunters voient quand il arrive.",
   "{0} Blitzjagden im Spiel, je {1} Abfragen, höchstens {2}.": "{0} chasses éclair dans la partie, {1} requêtes chacune, au plus {2}.",
-  "Mit Fluchtpunkt: bekannt {0} vor Schluss, danach höchstens 60 min bis alle da sind.": "Avec point de fuite : connu {0} avant la fin, ensuite au plus 60 min jusqu’à ce que tous soient arrivés.",
+  "Mit Fluchtpunkt: bekannt {0} vor Schluss, danach höchstens {1} bis alle da sind.": "Avec point de fuite : connu {0} avant la fin, ensuite au plus {1} jusqu’à ce que tous soient arrivés.",
   "Bei kurzen Spielen ohne Fluchtpunkt: wer bis zum Schluss frei bleibt, gewinnt.": "Pour les parties courtes sans point de fuite : qui reste libre jusqu’à la fin gagne.",
   "{0} Joker, frei nach {1}.": "{0} jokers, débloqués après {1}.",
   "Bei kurzen Spielen nur zu Fuss.": "Pour les parties courtes, seulement à pied.",

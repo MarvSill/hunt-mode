@@ -29,7 +29,7 @@ export const PRESETS: Preset[] = [
       zone: { shrink_mode: 'auto', auto_shrink_percent: 20, shrink_every_minutes: 360, shrink_announce_minutes: 60 },
       ping: { interval_minutes: 45 },
       speedhunt: {
-        quota_per_day: [5],
+        quota_per_day: [6],
         queries: 4,
         no_consecutive_same_target: true,
         max_parallel: 2,
@@ -100,7 +100,7 @@ export const PRESETS: Preset[] = [
         types: recJokers(90, 10),
       },
       taskforce: { bounty_per_catch: 0 },
-      exit: { enabled: false },
+      exit: { enabled: true, reveal_minutes_before_end: 20 },
       win: { prize: 'Punkte' },
     },
   },

@@ -232,6 +232,8 @@ const RULES: Rule[] = [
   r('Keine Berechtigung.', 'Pas d’autorisation.', 'Not allowed.'),
   r('Der Host kann das Spiel nicht verlassen.', 'L’hôte ne peut pas quitter la partie.', 'The host can’t leave the game.'),
   r('Nur der Host kann die Regeln ändern.', 'Seul l’hôte peut modifier les règles.', 'Only the host can change the rules.'),
+  r('Das Spiel läuft schon.', 'La partie a déjà commencé.', 'The game has already started.'),
+  r('Das Spiel braucht einen Namen.', 'La partie a besoin d’un nom.', 'The game needs a name.'),
   r('Nur der Host kann das Spiel bearbeiten.', 'Seul l’hôte peut modifier la partie.', 'Only the host can edit the game.'),
   r('Als Besitzer kannst du die Gruppe nicht verlassen. Übertrage zuerst den Besitz oder lösche die Gruppe.',
     'En tant que propriétaire, tu ne peux pas quitter le groupe. Transfère d’abord la propriété ou supprime le groupe.',

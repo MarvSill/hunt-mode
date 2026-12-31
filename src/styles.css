@@ -1010,3 +1010,33 @@ html:has(.wiz-page), body:has(.wiz-page) { overscroll-behavior: none; }
 .guide-card.at.above { align-items: flex-end; }
 .guide-card.at.above .guide-bubble::before { top: auto; bottom: 18px; }
 .guide-card .guide-me { background: none !important; border: 0 !important; box-shadow: none !important; }
+
+/* Helfer: Späher mit Visier, dunkle Sprechblase im App-Stil */
+.guide-me { filter: drop-shadow(0 6px 16px rgba(255,77,87,.28)) drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
+.guide-buddy .gb-mouth { transform-origin: 32px 36.5px; }
+.guide-buddy.talk .gb-mouth { animation: gb-talk2 .8s ease-in-out infinite; }
+@keyframes gb-talk2 { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.45); } }
+.guide-buddy .gb-eyes { transform-origin: 32px 27.5px; }
+.guide-buddy .gb-scan { animation: gb-scan 2.6s ease-in-out infinite; }
+@keyframes gb-scan { 0%, 55% { transform: skewX(-20deg) translateX(0); } 100% { transform: skewX(-20deg) translateX(46px); } }
+.guide-buddy .gb-ring { transform-origin: 32px 30px; animation: gb-ring 2.4s ease-out infinite; opacity: 0; }
+@keyframes gb-ring { 0% { transform: scale(.7); opacity: .55; } 100% { transform: scale(1.35); opacity: 0; } }
+.guide-buddy .gb-ping { animation: gb-ping 1.2s ease-in-out infinite; }
+@keyframes gb-ping { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.guide-buddy.happy .gb-visor { animation: gb-hop .6s ease-in-out 2; transform-origin: 32px 28px; }
+@keyframes gb-hop { 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .guide-buddy * { animation: none !important; } }
+
+.guide-bubble { background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--grad) border-box; border: 1.5px solid transparent; color: var(--text); border-radius: 18px;
+  box-shadow: 0 14px 36px rgba(0,0,0,.65), 0 0 0 1px rgba(255,77,87,.08); }
+.guide-bubble::before { background: var(--surface); border-left: 1.5px solid #ff4d57; border-bottom: 1.5px solid #ff4d57; left: -8.5px; }
+.guide-step { color: #ff7a45; letter-spacing: .08em; }
+.guide-x { color: var(--muted); }
+.guide-bubble strong { color: var(--text); }
+.guide-text { color: var(--muted); }
+.guide-dots i { background: var(--border); }
+.guide-dots i.ok { background: #5b6a85; }
+.guide-dots i.on { background: var(--grad); }
+.guide-nav .ghost { color: var(--text); border-color: var(--border); }
+.guide-mini-t { background: var(--surface); color: var(--text); border: 1.5px solid #ff4d57; }
+.guide-focus { outline: 2.5px solid #ff7a45; box-shadow: 0 0 0 8px rgba(255,122,69,.18); }

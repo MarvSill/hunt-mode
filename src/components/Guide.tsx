@@ -5,28 +5,31 @@ export interface GuideStep { target?: string; title: string; text: string }
 
 /** Kleine Helfer-Figur (eigene Zeichnung): rundes Gesicht mit Mütze und Fernglas um den Hals. */
 export function GuideBuddy({ size = 64, mood = 'talk' }: { size?: number; mood?: 'talk' | 'happy' }) {
+  // Kleiner Späher im Kapuzenpulli mit leuchtendem Visier und Funk-Antenne (Farben wie die App).
   return (
     <svg className={`guide-buddy ${mood}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <linearGradient id="gb-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffb36b" /><stop offset="1" stopColor="#ff7a45" /></linearGradient>
+        <linearGradient id="gb-visor" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ff4d57" /><stop offset="1" stopColor="#ff7a45" /></linearGradient>
+        <linearGradient id="gb-hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b3850" /><stop offset="1" stopColor="#161d2a" /></linearGradient>
+        <clipPath id="gb-vclip"><rect x="19" y="23" width="26" height="9" rx="4.5" /></clipPath>
       </defs>
-      <ellipse cx="32" cy="60" rx="16" ry="3" fill="rgba(0,0,0,.35)" />
-      <path d="M14 58c0-10 8-16 18-16s18 6 18 16z" fill="#1f6feb" />
-      <circle cx="32" cy="30" r="17" fill="url(#gb-face)" />
-      <path d="M14 26c2-11 10-16 18-16s16 5 18 16c-6-3-12-4-18-4s-12 1-18 4z" fill="#ff4d57" />
-      <rect x="27" y="7" width="10" height="5" rx="2.5" fill="#ff4d57" />
-      <g className="gb-eyes" fill="#0a0d13">
-        <ellipse cx="25.5" cy="31" rx="2.4" ry="3" />
-        <ellipse cx="38.5" cy="31" rx="2.4" ry="3" />
+      <circle className="gb-ring" cx="32" cy="30" r="22" fill="none" stroke="#ff4d57" strokeWidth="1.5" />
+      <ellipse cx="32" cy="61" rx="15" ry="2.5" fill="rgba(0,0,0,.45)" />
+      <path d="M11 61c0-11 9-18 21-18s21 7 21 18z" fill="url(#gb-hood)" stroke="#34415a" strokeWidth="1.2" />
+      <path d="M28 45l-1 8M36 45l1 8" stroke="#c3ccd8" strokeWidth="1.3" strokeLinecap="round" opacity=".6" />
+      <circle cx="27" cy="54" r="1.3" fill="#c3ccd8" opacity=".7" /><circle cx="37" cy="54" r="1.3" fill="#c3ccd8" opacity=".7" />
+      <path d="M45 11l4-6" stroke="#34415a" strokeWidth="2" strokeLinecap="round" />
+      <circle className="gb-ping" cx="49.5" cy="4.8" r="2.4" fill="#ff4d57" />
+      <path d="M32 8c11 0 19 8 19 20 0 9-5 16-11 19H24c-6-3-11-10-11-19 0-12 8-20 19-20z" fill="url(#gb-hood)" stroke="#34415a" strokeWidth="1.2" />
+      <path d="M32 15c8 0 13 6 13 13 0 7-5 13-13 13s-13-6-13-13c0-7 5-13 13-13z" fill="#0a0d13" />
+      <g className="gb-visor">
+        <rect x="19" y="23" width="26" height="9" rx="4.5" fill="url(#gb-visor)" />
+        <rect className="gb-scan" x="12" y="23" width="5" height="9" fill="#fff" opacity=".45" clipPath="url(#gb-vclip)" transform="skewX(-20)" />
+        {mood === 'happy'
+          ? <g stroke="#0a0d13" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M24 29l2.5-2.5L29 29" /><path d="M35 29l2.5-2.5L40 29" /></g>
+          : <g className="gb-eyes" fill="#0a0d13"><rect x="24.5" y="25.5" width="4.5" height="4" rx="2" /><rect x="35" y="25.5" width="4.5" height="4" rx="2" /></g>}
       </g>
-      <circle cx="26.3" cy="30" r=".8" fill="#fff" /><circle cx="39.3" cy="30" r=".8" fill="#fff" />
-      <circle cx="21" cy="37" r="2.4" fill="#ff4d57" opacity=".45" /><circle cx="43" cy="37" r="2.4" fill="#ff4d57" opacity=".45" />
-      <path className="gb-mouth" d="M27 38.5c2.5 3 7.5 3 10 0" stroke="#0a0d13" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-      <g transform="translate(24 47)">
-        <rect x="0" y="0" width="7" height="8" rx="2.5" fill="#0a0d13" /><rect x="9" y="0" width="7" height="8" rx="2.5" fill="#0a0d13" />
-        <rect x="6" y="2" width="4" height="3" fill="#0a0d13" />
-        <circle cx="3.5" cy="6" r="1.6" fill="#7fb4ff" /><circle cx="12.5" cy="6" r="1.6" fill="#7fb4ff" />
-      </g>
+      <path className="gb-mouth" d="M29 36.5h6" stroke="#ff7a45" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -106,7 +109,7 @@ export default function Guide({ steps, onClose }: { steps: GuideStep[]; onClose:
     <div ref={card} className={`guide-card${pos ? ' at' : top ? ' top' : ''}${pos?.above ? ' above' : ''}${mini ? ' mini' : ''}`} role="dialog" aria-label={t('Helfer')}
       style={pos ? { top: pos.top, bottom: 'auto' } : undefined}>
       <button type="button" className="guide-me" onClick={() => setMini((m) => !m)} aria-label={mini ? t('Helfer gross') : t('Helfer klein machen')}>
-        <GuideBuddy size={mini ? 44 : 58} mood={last ? 'happy' : 'talk'} />
+        <GuideBuddy size={mini ? 48 : 66} mood={last ? 'happy' : 'talk'} />
       </button>
       {!mini && (
         <div className="guide-bubble">
