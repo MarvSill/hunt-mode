@@ -1,6 +1,8 @@
 import { countdown, ITEM_LABELS, STATE_LABELS, type GameState, type Participant } from '../lib/engine';
 import { t } from '../i18n';
 import { colorFor } from './common';
+import Icon from '../components/Icon';
+import { TagAvatar } from '../components/ui';
 
 /** Tempo in km/h (GPS liefert m/s). Unter 1 km/h = steht. */
 export function speedText(mps: number | null | undefined): string {
@@ -28,25 +30,23 @@ export default function SpectatorPanel({ s, now }: { s: GameState; now: number }
   const row = (p: Participant) => {
     const x = pos.get(p.id);
     return (
-      <li key={p.id} style={{ display: 'block' }}>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="map-chip" style={{ background: colorFor(s, p.id), borderColor: colorFor(s, p.id), color: '#fff', fontWeight: 700 }}>{p.tag ?? '?'}</span>
-          <span className="spacer">
-            <strong>{p.name}</strong> · <strong>{speedText(x?.speed_mps)}</strong>
-            <span className="muted small"> · {ageText(x?.at, now)}{p.battery != null ? ` · 🔋 ${Math.round(p.battery)} %` : ''}</span>
-          </span>
-          {p.role === 'spieler' && <span className={`badge${['aktiv'].includes(p.state) ? ' green' : ''}`}>{STATE_LABELS[p.state] ?? p.state}</span>}
+      <div key={p.id} className="lrow" style={{ alignItems: 'flex-start' }}>
+        <TagAvatar tag={p.tag ?? '?'} color={colorFor(s, p.id)} size={38} />
+        <div className="spacer" style={{ minWidth: 0 }}>
+          <div><strong>{p.name}</strong> · <strong>{speedText(x?.speed_mps)}</strong></div>
+          <div className="muted small">{ageText(x?.at, now)}{p.battery != null ? ` · 🔋 ${Math.round(p.battery)} %` : ''}</div>
+          {p.role === 'spieler' && (
+            <div className="muted small" style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+              {p.next_ping_at && ['aktiv', 'ausserhalb'].includes(p.state) && !s.game.paused && <span><Icon name="clock" size={13} /> {t('Ping in {0}', { 0: countdown(p.next_ping_at, now) })}</span>}
+              {(p.effects ?? []).map((e, i) => (
+                <span key={i} className="chip-s r">{ITEM_LABELS[e.type] ?? e.type}{e.ends_at ? ` · ${countdown(e.ends_at, now)}` : ''}</span>
+              ))}
+              {(p.jokers ?? []).length > 0 && <span>{t('Joker bereit: {0}', { 0: (p.jokers ?? []).map((j) => ITEM_LABELS[j] ?? j).join(', ') })}</span>}
+            </div>
+          )}
         </div>
-        {p.role === 'spieler' && (
-          <div className="muted small" style={{ marginTop: 4 }}>
-            {p.next_ping_at && ['aktiv', 'ausserhalb'].includes(p.state) && !s.game.paused && <span>⏱ {t('Ping in {0}', { 0: countdown(p.next_ping_at, now) })} </span>}
-            {(p.effects ?? []).map((e, i) => (
-              <span key={i} className="badge red" style={{ marginLeft: 4 }}>🃏 {ITEM_LABELS[e.type] ?? e.type}{e.ends_at ? ` · ${countdown(e.ends_at, now)}` : ''}</span>
-            ))}
-            {(p.jokers ?? []).length > 0 && <span style={{ marginLeft: 4 }}>{t('Joker bereit: {0}', { 0: (p.jokers ?? []).map((j) => ITEM_LABELS[j] ?? j).join(', ') })}</span>}
-          </div>
-        )}
-      </li>
+        {p.role === 'spieler' && <span className={`chip-s${['aktiv'].includes(p.state) ? ' g' : ''}`}>{STATE_LABELS[p.state] ?? p.state}</span>}
+      </div>
     );
   };
 
@@ -55,18 +55,14 @@ export default function SpectatorPanel({ s, now }: { s: GameState; now: number }
       <div className="card muted small">{t('Du schaust zu: Du siehst alles live, kannst aber nichts tun. Verrate niemandem, was du siehst.')}</div>
       {blitz.map((b) => (
         <div key={b.id} className="notice error pulse">
-          ⚡ <strong>{t('Blitzjagd auf {0}', { 0: tag(b.target_id) })}</strong>
+          <Icon name="bolt" size={16} /> <strong>{t('Blitzjagd auf {0}', { 0: tag(b.target_id) })}</strong>
           {b.queries_total > 0 && <span className="small"> · {t('{0} von {1} Pings', { 0: b.queries_used, 1: b.queries_total })}</span>}
         </div>
       ))}
-      <div className="card stack">
-        <h2 style={{ margin: 0 }}>{t('Spieler')} <span className="muted small">{s.free_players}/{players.length} {t('frei')}</span></h2>
-        <ul className="list">{players.map(row)}</ul>
-      </div>
-      <div className="card stack">
-        <h2 style={{ margin: 0 }}>{t('Hunter-Team')}</h2>
-        <ul className="list">{hunters.map(row)}</ul>
-      </div>
+      <h2 className="section-title">{t('Spieler')} · {s.free_players}/{players.length} {t('frei')}</h2>
+      <div className="lbox">{players.map(row)}</div>
+      <h2 className="section-title">{t('Hunter-Team')}</h2>
+      <div className="lbox">{hunters.map(row)}</div>
     </div>
   );
 }

@@ -117,7 +117,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="bsheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="sheet-head"><h2>{title}</h2><button type="button" className="iconbtn" aria-label={t('Schliessen')} onClick={onClose}><Icon name="x" size={20} /></button></div>
         {children}
@@ -151,4 +151,24 @@ export function EmptyState({ icon, title, text, children }: { icon: IconName; ti
       {children}
     </div>
   );
+}
+
+/** Ring-Countdown: pct = wie viel noch übrig ist (0 bis 1), in der Mitte gross die Zeit. */
+export function Ring({ pct, big, small, size = 92 }: { pct: number; big: ReactNode; small?: ReactNode; size?: number }) {
+  const p = Math.max(0, Math.min(1, Number.isFinite(pct) ? pct : 0));
+  return (
+    <div className="ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="43" stroke="var(--surface-3)" strokeWidth="9" fill="none" />
+        <circle cx="50" cy="50" r="43" stroke="url(#hm-ring)" strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={`${270 * p} 270`} transform="rotate(-90 50 50)" />
+        <defs><linearGradient id="hm-ring"><stop offset="0" stopColor="#ff4d57" /><stop offset="1" stopColor="#ff7a45" /></linearGradient></defs>
+      </svg>
+      <div className="ring-in"><div className="ring-big">{big}</div>{small && <div className="ring-small">{small}</div>}</div>
+    </div>
+  );
+}
+
+/** Farbiger Buchstabe einer Person im Spiel (A, B, H1 …) in ihrer Spielfarbe. */
+export function TagAvatar({ tag, color, size = 36 }: { tag: string; color: string; size?: number }) {
+  return <span className="av" style={{ width: size, height: size, fontSize: Math.round(size * (tag.length > 1 ? 0.34 : 0.42)), color, background: `${color}22`, borderColor: `${color}66` }}>{tag}</span>;
 }

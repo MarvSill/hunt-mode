@@ -1535,4 +1535,10 @@ export const en: Record<string, string> = {
   "Sehen deine Freunde und die Leute in der Lobby. Im Spiel selbst bist du nur ein Buchstabe.": "Seen by your friends and the people in the lobby. In the game itself you are just a letter.",
   "Damit finden dich Freunde. Kann man nicht ändern.": "Friends find you with it. Cannot be changed.",
   "Diese Person sehen nur die Hunter deines Spiels, und nur wenn jemand SOS drückt. Sonst niemand.": "Only the hunters of your game see this person, and only if someone presses SOS. Nobody else.",
+  "Notfall melden?": "Report an emergency?",
+  "Anzeige": "Display",
+  "Andere Spieler": "Other players",
+  "Symbole der Gefahrenzonen": "Danger zone symbols",
+  "Spiel pausieren": "Pause the game",
+  "Spiel fortsetzen": "Resume the game",
 };

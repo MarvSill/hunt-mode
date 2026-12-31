@@ -271,3 +271,4 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2026-12-12 Sicherheitshinweis: das Spiel wartet wieder auf alle (war seit Migration 0038 aus Versehen weg).
 - 2026-12-12 Blickrichtung: auch auf Android (aufrecht gehalten, ohne Magnetsensor mit GPS-Abgleich beim Gehen); Lichtkegel beginnt in der Kreismitte, Buchstabe bleibt aufrecht.
 - 2026-12-31 Neues Design ausserhalb des Spiels: Leiste ohne „Beitreten“ (Code auf der Startseite), Start B, Profil A, Freunde B, Gruppen mit Tabs Chat/Spiele/Mitglieder; farbige Avatare, einheitliche Listen und Status-Chips, Lobby nach Rolle sortiert. Spielansicht bleibt vorerst unverändert.
+- 2026-12-31 Neues Design im Spiel: Kopfleiste mit Rolle/Zeit/SOS, Karte unverändert mit Leiste darunter (Anzeige, Fangen, Blitzjagd, Joker), Aktionen als Kacheln/Karten, Chat mit Reitern, Mehr als Meldungs-Zeitleiste plus Steuerung für den Host, Fenster als Bottom-Sheets. Nur Aussehen, keine Funktion geändert.

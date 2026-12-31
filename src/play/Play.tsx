@@ -4,7 +4,7 @@ import { App as CapApp } from '@capacitor/app';
 import Icon, { type IconName } from '../components/Icon';
 import MapView, { type Marker } from '../components/MapView';
 import RulesSummary from '../components/RulesSummary';
-import { api, clock, countdown, ITEM_LABELS, SOURCE_LABELS, type MapFeature, type Notification } from '../lib/engine';
+import { api, clock, countdown, ITEM_LABELS, SOURCE_LABELS, STATE_LABELS, type MapFeature, type Notification } from '../lib/engine';
 import { errorText } from '../lib/supabase';
 import { useTracker } from '../lib/tracker';
 import { useGameState, useNow } from '../lib/useGame';
@@ -13,10 +13,10 @@ import { alarmKindOf, ring, unlockAudio, vibrate, VIBRATION } from '../lib/alarm
 import AlarmSettingsBox from './AlarmSettings';
 import Chat from './Chat';
 import EmergencyBox from './EmergencyBox';
-import { colorFor, Confirm, nameOf, Section, tagOf } from './common';
+import { colorFor, Confirm, nameOf, tagOf } from './common';
 import { CallButtons } from './EmergencyBox';
-import HunterPanel from './HunterPanel';
-import PlayerPanel, { activeJokers, CatchAsk, JokerBox, PlayerAlerts, PlayerMore } from './PlayerPanel';
+import HunterPanel, { ClaimSheet } from './HunterPanel';
+import PlayerPanel, { activeJokers, CatchAsk, JokerBox, jokerIcon, PlayerAlerts, PlayerMore } from './PlayerPanel';
 import Result from './Result';
 import { t, lazy } from '../i18n';
 import { isNative, nativeNotify, openAppSettings } from '../lib/native';
@@ -77,6 +77,18 @@ const ME_COLOR = '#ff3b30';
 const SILENT_FOR_PLAYERS = ['ping', 'speedhunt_start', 'speedhunt_query'];
 function silentFor(role: string | undefined, kind: string) {
   return role === 'spieler' && SILENT_FOR_PLAYERS.includes(kind);
+}
+
+/** Farbe des Punkts im Meldungs-Verlauf, je nach Art. */
+function noteColor(n: Notification): string {
+  const k = n.kind;
+  if (n.priority === 'kritisch' || /emergency|danger|out|sos/.test(k)) return '#ff4d57';
+  if (/speedhunt/.test(k)) return '#c084fc';
+  if (/ping/.test(k)) return '#ff7a45';
+  if (/chat/.test(k)) return '#60a5fa';
+  if (/item|joker/.test(k)) return '#34d399';
+  if (/phase|zone|exit/.test(k) || n.priority === 'hoch') return '#f5b83d';
+  return '#5b6677';
 }
 
 /** Hinweise beim ersten Spiel als Spieler. */
@@ -207,7 +219,7 @@ export default function PlayPage() {
   };
   const [blitzOpen, setBlitzOpen] = useState(false);
   const [fullMap, setFullMap] = useState(false);
-  const [sheet, setSheet] = useState<null | 'joker' | 'fangen'>(null);
+  const [sheet, setSheet] = useState<null | 'joker' | 'fangen' | 'anzeige'>(null);
   // Erstes Spiel in dieser Rolle: kurze Hinweise direkt auf der Karte (danach nie wieder).
   const [tipsDone, setTipsDone] = useState<Record<string, boolean>>({});
   const tipKey = `hm-tips-${s?.me.role ?? ''}`;
@@ -377,7 +389,6 @@ export default function PlayPage() {
     if (sosAsk) return setSosAsk(false);
     if (sheet) return setSheet(null);
     if (blitzOpen) return setBlitzOpen(false);
-    if (tab === 'chat' && chatOpen) return setChatOpen(null);
     if (tab !== 'karte') return openTab('karte');
     navigate('/');
   };
@@ -394,23 +405,30 @@ export default function PlayPage() {
 
   return (
     <div className="app wide play">
-      <div className="topbar">
-        <button type="button" className="ghost back" aria-label={t('Zurück')} onClick={() => goBackRef.current()}><Icon name="back" /></button>
-        <div className="spacer play-head">
-          <div className="sub-line">
-            <span className={`role-pill ${role === 'spieler' ? 'spieler' : role === 'zuschauer' ? 'zuschauer' : 'hunter'}`} style={{ padding: '1px 8px', marginRight: 6 }}>{roleLabel}</span>
-            {g.name}{g.is_test ? t(' · Probelauf') : ''}{(g.phase_count ?? 0) > 1 && g.config.zone.shrink_every_minutes > 0 && t(' · Spielfeld-Stufe {0}/{1}', { 0: g.phase, 1: g.phase_count })}
+      <div className="topbar play-top">
+        <button type="button" className="iconbtn" aria-label={t('Zurück')} onClick={() => goBackRef.current()}><Icon name="back" size={20} /></button>
+        <div className="play-who" data-guide="me">
+          {myTag
+            ? <span className="av" style={{ width: 36, height: 36, fontSize: 14, color: colorFor(s, s.me.id), background: `${colorFor(s, s.me.id)}22`, borderColor: `${colorFor(s, s.me.id)}66` }}>{myTag}</span>
+            : <span className="av" style={{ width: 36, height: 36 }}><Icon name="eye" size={18} /></span>}
+          <div style={{ minWidth: 0 }}>
+            <div className={`play-role ${role === 'spieler' ? 'spieler' : role === 'zuschauer' ? 'zuschauer' : 'hunter'}`}>{roleLabel}</div>
+            <div className="play-game">{g.name}{g.is_test ? t(' · Probelauf') : ''}{(g.phase_count ?? 0) > 1 && g.config.zone.shrink_every_minutes > 0 && t(' · Spielfeld-Stufe {0}/{1}', { 0: g.phase, 1: g.phase_count })}</div>
           </div>
-          <div className="headline">{headline}</div>
         </div>
+        <div className={`play-time${g.paused ? ' paused' : ''}`}>{headline}</div>
         {canSos && <button className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
       </div>
 
       {sosAsk && (
-        <div className="overlay" role="dialog" aria-label={t('Notfall melden')} onClick={() => setSosAsk(false)}>
-          <div className="card stack emergency-card" style={{ maxWidth: 440, width: '100%', background: 'var(--surface)' }} onClick={(e) => e.stopPropagation()}>
-            <strong style={{ fontSize: 20 }}>{t('🚨 Notfall melden?')}</strong>
-            <span className="small">{t('Das ganze Spiel wird sofort unterbrochen. Alle werden alarmiert, sehen deinen Standort und kommen helfen. Die Hunter sehen auch deinen Notfallkontakt. Bei einem Versehen kannst du den Notfall danach wieder beenden; dann geht das Spiel weiter.')}</span>
+        <div className="overlay sheet" role="dialog" aria-label={t('Notfall melden')} onClick={() => setSosAsk(false)}>
+          <div className="card stack sheet-card emergency-card sos-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-grip" />
+            <div className="row" style={{ flexWrap: 'nowrap', gap: 12 }}>
+              <span className="ri big red"><Icon name="warn" size={28} /></span>
+              <strong style={{ fontSize: 24 }}>{t('Notfall melden?')}</strong>
+            </div>
+            <span className="muted">{t('Das ganze Spiel wird sofort unterbrochen. Alle werden alarmiert, sehen deinen Standort und kommen helfen. Die Hunter sehen auch deinen Notfallkontakt. Bei einem Versehen kannst du den Notfall danach wieder beenden; dann geht das Spiel weiter.')}</span>
             <button className="danger block big" onClick={() => {
               setSosAsk(false);
               void act(() => api.emergency(g.id, pos?.lat, pos?.lng), t('Notfall gemeldet. Bei Gefahr: 117 (Polizei) oder 112 anrufen.'));
@@ -461,7 +479,7 @@ export default function PlayPage() {
       {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 8 }} onClick={() => setMsg(null)}>{msg.text}</div>}
 
       {!ended && <SafetyNotice s={s} act={act} />}
-      {!ended && <CatchAsk s={s} act={act} />}
+      {!ended && <CatchAsk s={s} act={act} now={now} />}
       {working && <div className="busy-bar" role="progressbar" aria-label={t('Wird ausgeführt …')} />}
       {!ended && <DeviceAlert tracker={tracker} tracking={tracking} />}
       {ended ? <Result s={s} zones={zones} /> : (
@@ -485,29 +503,28 @@ export default function PlayPage() {
               const blitzEnd = blitzNow.map((x) => x.deadline_at).filter((x): x is string => !!x).sort().pop();
               const info = (
                 <>
-                  {myTag && <span data-guide="me" className={`map-chip me ${role === 'spieler' ? 'spieler' : 'hunter'}`} style={role === 'spieler' ? { background: colorFor(s, s.me.id), borderColor: colorFor(s, s.me.id) } : undefined}>{t('Du: {0}', { 0: myTag })}</span>}
                   {fullMap && <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>}
-                  {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off">⏱ {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
+                  {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
                   {role === 'spieler' && s.me.radar && (
                     <span className={`map-chip${s.me.radar.near ? ' red pulse' : ' green'}`} role="status">
-                      📡 {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
+                      <Icon name="radar" size={15} /> {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
                       {' · '}{countdown(s.me.radar.ends_at, now)}
                     </span>
                   )}
                   {role === 'spieler' && activeJokers(s).map((e) => (
-                    <span key={e.id} className="map-chip green" role="status">🃏 {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
+                    <span key={e.id} className="map-chip green" role="status"><Icon name={jokerIcon(e.type)} size={15} /> {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
                   ))}
                   {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
-                    <span className="map-chip" title={t('Dann wird das Spielfeld kleiner (die neue Grenze ist gestrichelt).')}>🎯 {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
+                    <span className="map-chip yellow" title={t('Dann wird das Spielfeld kleiner (die neue Grenze ist gestrichelt).')}><Icon name="shrink" size={15} /> {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
                   )}
-                  {blitzNow.length > 0 && <span className="map-chip red pulse">⚡ {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
-                  {role === 'zuschauer' && <span className="map-chip">👁 {t('Zuschauer · alles live')}</span>}
+                  {blitzNow.length > 0 && <span className="map-chip red pulse"><Icon name="bolt" size={15} /> {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
+                  {role === 'zuschauer' && <span className="map-chip"><Icon name="eye" size={15} /> {t('Zuschauer · alles live')}</span>}
                   {role === 'spieler' && s.me.state === 'ausserhalb' && <span className="map-chip red pulse">{t('Zurück ins Spielfeld!')}</span>}
                 </>
               );
               const pingPick = s.pings.some((p) => p.lat != null) && (
                 <span className="map-chip">
-                  📍
+                  <Icon name="pin" size={15} />
                   <select aria-label={t('Pings auf der Karte')} value={pingCustom ? 'x' : String(pingCount)}
                     onChange={(e) => {
                       if (e.target.value === 'x') { setPingCustom(true); setPingCount(pingCount > 1 && pingCount !== 3 ? pingCount : 5); return; }
@@ -525,25 +542,33 @@ export default function PlayPage() {
               const hasDanger = zones.some((z) => z.properties.kind === 'sperrzone');
               const dangerBtn = hasDanger && (
                 <button type="button" className="map-chip" aria-pressed={mapSettings.dangerIcons !== false} onClick={() => setMapSettings({ dangerIcons: mapSettings.dangerIcons === false })}>
-                  ⚠️ {mapSettings.dangerIcons === false ? t('Symbole: aus') : t('Symbole: an')}
+                  <Icon name="warn" size={15} /> {mapSettings.dangerIcons === false ? t('Symbole: aus') : t('Symbole: an')}
                 </button>
               );
               const othersBtn = role === 'spieler' && s.pings.some((p) => p.participant_id !== s.me.id && p.lat != null) && (
                 <button type="button" className="map-chip" aria-pressed={!othersHidden} onClick={() => setOthersHidden(!othersHidden)}>
-                  👥 {othersHidden ? t('Andere Spieler: aus') : t('Andere Spieler: an')}
+                  <Icon name="users" size={15} /> {othersHidden ? t('Andere Spieler: aus') : t('Andere Spieler: an')}
                 </button>
               );
               const playerActive = role === 'spieler' && ['aktiv', 'ausserhalb'].includes(s.me.state);
+              const jokerBtn = playerActive && g.config.joker.enabled && (
+                <button type="button" className="map-chip big primary-chip" onClick={() => setSheet('joker')}><Icon name="joker" size={18} /> {t('Joker')}{s.me.inventory.length > 0 ? ` (${s.me.inventory.length})` : ''}</button>
+              );
+              const catchBtn = role === 'hunter' && <button type="button" className="map-chip big primary-chip" onClick={() => setSheet('fangen')}><Icon name="hand" size={18} /> {t('Fangen')}</button>;
               const actions = (
                 <>
                   {role === 'hunter' && <SpeedhuntButtons s={s} now={now} act={act} onOpen={() => setBlitzOpen(true)} />}
-                  {role === 'hunter' && fullMap && <button type="button" className="map-chip big" onClick={() => setSheet('fangen')}>🤚 {t('Fangen')}</button>}
-                  {playerActive && fullMap && g.config.joker.enabled && <button type="button" className="map-chip big" onClick={() => setSheet('joker')}>🃏 {t('Joker')}{s.me.inventory.length > 0 ? ` (${s.me.inventory.length})` : ''}</button>}
+                  {fullMap && catchBtn}
+                  {fullMap && jokerBtn}
                 </>
               );
+              const hasView = !!(pingPick || othersBtn || dangerBtn);
+              const viewBtn = hasView && <button type="button" className="map-chip big" onClick={() => setSheet('anzeige')}><Icon name="layers" size={18} /> {t('Anzeige')}</button>;
+              // Hunter: letzter Ping je freiem Spieler auf einen Blick.
+              const lastPings = role === 'hunter' ? players.filter((p) => ['aktiv', 'ausserhalb'].includes(p.state)).map((p) => ({ p, last: [...s.pings].reverse().find((x) => x.participant_id === p.id && x.lat != null) })) : [];
               return (
                 <>
-                  {!fullMap && <div className="map-info">{info}</div>}
+                  {!fullMap && <div className="map-info dark">{info}</div>}
                   {!fullMap && <PlayerAlerts s={s} now={now} act={act} />}
                   <div className="map-box" data-guide="map">
                     <MapView zones={zones} markers={markers} fitKey={g.id} height="58dvh" showDay={g.phase ?? g.current_day} onFullscreen={setFullMap}
@@ -559,26 +584,87 @@ export default function PlayPage() {
                   </div>
                   {role === 'zuschauer' && <SpectatorLegend s={s} />}
                   {!fullMap && (
-                    <div className="map-under">
-                      {actions}
-                      {pingPick}
-                      {othersBtn}
-                      {dangerBtn}
-                      <span className="badge">{s.free_players}/{players.length} {t('Spieler frei')}</span>
-                      {s.pings.some((p) => p.source === 'speedhunt' && p.lat != null) && <span className="badge"><i className="ring-dot" style={{ borderColor: RING_BLITZ }} /> {t('Blitzjagd')}</span>}
+                    <div className="map-bar">
+                      {role !== 'spieler' && (
+                        <div className="map-bar-pings">
+                          <span className="pchip"><Icon name="users" size={15} /> {s.free_players}/{players.length} {t('Spieler frei')}</span>
+                          {s.pings.some((p) => p.source === 'speedhunt' && p.lat != null) && <span className="pchip"><i className="ring-dot" style={{ borderColor: RING_BLITZ }} /> {t('Blitzjagd')}</span>}
+                          {lastPings.map(({ p, last }) => (
+                            <span key={p.id} className="pchip">
+                              <span className="av" style={{ width: 24, height: 24, fontSize: 11, color: colorFor(s, p.id), background: `${colorFor(s, p.id)}22`, borderColor: `${colorFor(s, p.id)}66` }}>{p.tag ?? '?'}</span>
+                              {last ? `${SOURCE_LABELS[last.source] ?? last.source} ${clock(last.at)}` : '–'}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {role === 'spieler' && (
+                        <div className="map-status">
+                          <span className={`ri ${playerActive ? 'green' : ''}`}><Icon name="shield" size={17} /></span>
+                          <span className="spacer" style={{ minWidth: 0 }}><strong>{STATE_LABELS[s.me.state] ?? s.me.state}{s.me.live ? ` · ${t('LIVE')}` : ''}</strong> <span className="small muted">· {s.free_players}/{players.length} {t('Spieler frei')}</span></span>
+                          {s.pings.some((p) => p.source === 'speedhunt' && p.lat != null) && <span className="badge"><i className="ring-dot" style={{ borderColor: RING_BLITZ }} /> {t('Blitzjagd')}</span>}
+                        </div>
+                      )}
+                      <div className="map-actions">
+                        {viewBtn}
+                        {role === 'hunter' && <SpeedhuntButtons s={s} now={now} act={act} onOpen={() => setBlitzOpen(true)} />}
+                        {catchBtn}
+                        {jokerBtn}
+                      </div>
                     </div>
                   )}
                 </>
               );
             })()}
             {tips && <Guide steps={role === 'spieler' ? TIPS_PLAYER : TIPS_HUNTER} onClose={closeTips} />}
-            {blitzOpen && <SpeedhuntDialog s={s} act={act} onClose={() => setBlitzOpen(false)} />}
-            {sheet && (
-              <div className="overlay sheet" role="dialog" onClick={() => setSheet(null)}>
+            {sheet === 'fangen' && <ClaimSheet s={s} act={act} pos={pos} onClose={() => setSheet(null)} />}
+            {(sheet === 'joker' || sheet === 'anzeige') && (
+              <div className="overlay sheet" role="dialog" aria-label={sheet === 'joker' ? t('Joker') : t('Anzeige')} onClick={() => setSheet(null)}>
                 <div className="card stack sheet-card" onClick={(e) => e.stopPropagation()}>
-                  {sheet === 'joker' && <JokerBox s={s} now={now} act={act} running={['laeuft', 'finale'].includes(g.status) && !g.paused} />}
+                  <div className="sheet-grip" />
+                  {sheet === 'joker' && <JokerBox s={s} now={now} act={act} running={['laeuft', 'finale'].includes(g.status) && !g.paused} list />}
                   {sheet === 'joker' && s.me.inventory.length === 0 && <div className="muted">{t('Noch keine Joker frei.')}</div>}
-                  {sheet === 'fangen' && <HunterPanel s={s} now={now} act={act} pos={pos} />}
+                  {sheet === 'anzeige' && (() => {
+                    const pp = s.pings.some((p) => p.lat != null);
+                    const others = role === 'spieler' && s.pings.some((p) => p.participant_id !== s.me.id && p.lat != null);
+                    const danger = zones.some((z) => z.properties.kind === 'sperrzone');
+                    return (
+                      <>
+                        <strong style={{ fontSize: 21 }}>{t('Anzeige')}</strong>
+                        {pp && (
+                          <label className="view-row">
+                            <span className="ri"><Icon name="pin" size={19} /></span>
+                            <span className="spacer">{t('Pings auf der Karte')}</span>
+                            <select aria-label={t('Pings auf der Karte')} value={pingCustom ? 'x' : String(pingCount)} style={{ width: 'auto' }}
+                              onChange={(e) => {
+                                if (e.target.value === 'x') { setPingCustom(true); setPingCount(pingCount > 1 && pingCount !== 3 ? pingCount : 5); return; }
+                                setPingCustom(false);
+                                setPingCount(Number(e.target.value));
+                              }}>
+                              <option value="1">{t('Nur letzter Ping')}</option>
+                              <option value="3">{t('Letzte 3 Pings')}</option>
+                              <option value="0">{t('Alle Pings')}</option>
+                              <option value="x">{t('Eigene Anzahl …')}</option>
+                            </select>
+                          </label>
+                        )}
+                        {pp && pingCustom && <NumberField label={t('Pings je Spieler')} value={pingCount || 5} min={1} max={200} onChange={setPingCount} />}
+                        {others && (
+                          <label className="check view-row">
+                            <span className="ri"><Icon name="users" size={19} /></span>
+                            <span>{t('Andere Spieler')}</span>
+                            <input type="checkbox" checked={!othersHidden} onChange={(e) => setOthersHidden(!e.target.checked)} />
+                          </label>
+                        )}
+                        {danger && (
+                          <label className="check view-row">
+                            <span className="ri"><Icon name="warn" size={19} /></span>
+                            <span>{t('Symbole der Gefahrenzonen')}</span>
+                            <input type="checkbox" checked={mapSettings.dangerIcons !== false} onChange={(e) => setMapSettings({ dangerIcons: e.target.checked })} />
+                          </label>
+                        )}
+                      </>
+                    );
+                  })()}
                   <button type="button" className="ghost block" onClick={() => setSheet(null)}>{t('Schliessen')}</button>
                 </div>
               </div>
@@ -587,11 +673,11 @@ export default function PlayPage() {
 
           <div className="tab-panel" style={{ display: tab === 'aktionen' ? 'block' : 'none' }}>
             {role === 'spieler' && <PlayerPanel s={s} now={now} act={act} pos={pos} />}
-            {role === 'hunter' && <HunterPanel s={s} now={now} act={act} pos={pos} />}
+            {role === 'hunter' && <HunterPanel s={s} now={now} act={act} pos={pos} onBlitz={() => setBlitzOpen(true)} />}
             {role === 'zuschauer' && <SpectatorPanel s={s} now={now} />}
             <details className="acc">
               <summary>
-                <span className="ico" aria-hidden="true">📖</span>
+                <span className="ico" aria-hidden="true"><Icon name="book" size={19} /></span>
                 <span className="spacer"><span className="t">{t('Spielregeln')}</span><span className="s" style={{ display: 'block' }}>{t('Alles Wichtige in Kürze')}</span></span>
                 <Icon name="chevron" className="chev" />
               </summary>
@@ -600,12 +686,47 @@ export default function PlayPage() {
           </div>
 
           <div className="tab-panel" style={{ display: tab === 'mehr' ? 'block' : 'none' }}>
-            <h2 className="section-h">🔔 {t('Meldungen')}</h2>
+            {g.host && (
+              <div className="card host-panel">
+                <div className="row" style={{ flexWrap: 'nowrap' }}>
+                  <div className="spacer" style={{ minWidth: 0 }}>
+                    <div className="tag2 yellow">{t('Spiel steuern')}{g.is_test ? ` · ${t('Probelauf')}` : ''}</div>
+                    <div style={{ fontWeight: 800, fontSize: 20 }}>{headline}</div>
+                    <div className="small muted">{t('Du hast das Spiel erstellt. Es läuft am Stück bis')} {clock(g.ends_at, g.timezone)} ({countdown(g.ends_at, now)}).</div>
+                  </div>
+                </div>
+                {live && !g.paused && (
+                  <div className="stack" style={{ marginTop: 12 }}>
+                    <input aria-label={t('Grund (freiwillig)')} placeholder={t('Grund (freiwillig)')} value={pauseReason} maxLength={80} onChange={(e) => setPauseReason(e.target.value)} />
+                    <Confirm className="block big white" label={t('Spiel pausieren')} confirm={t('Spiel für alle anhalten? Die Zeit steht still, bis du fortsetzt.')}
+                      onYes={() => act(() => api.pause(g.id, pauseReason), t('Spiel pausiert.')).then((ok) => { if (ok) setPauseReason(''); })} />
+                  </div>
+                )}
+                {live && g.paused && g.pause_kind === 'host' && (
+                  <div className="stack" style={{ marginTop: 12 }}>
+                    <button className="primary block big" onClick={() => act(() => api.resume(g.id), t('Das Spiel läuft wieder.'))}><Icon name="play" size={18} /> {t('Spiel fortsetzen')}</button>
+                    <Link to={`/spiel/${g.id}/regeln`} className="button block"><Icon name="sliders" size={18} /> {t('Regeln ändern')}</Link>
+                  </div>
+                )}
+                {g.is_test && live && (
+                  <div style={{ marginTop: 12 }}>
+                    <div className="muted small">{t('Probelauf: Spielzeit vorspulen (Timer laufen sofort ab).')}</div>
+                    <div className="ff-row">
+                      {[1, 5, 15, 60].map((m) => <button key={m} className="small" onClick={() => act(() => api.advance(g.id, m))}><Icon name="ff" size={13} /> +{m} {t('min')}</button>)}
+                    </div>
+                  </div>
+                )}
+                <div style={{ marginTop: 10 }}>
+                  <Confirm className="ghost block danger-text" disabled={!live} label={t('Spiel abbrechen')} confirm={t('Spiel jetzt für alle abbrechen? Dann hat keiner gewonnen.')} onYes={() => act(() => api.endGame(g.id))} />
+                </div>
+              </div>
+            )}
+            <h2 className="section-title">{t('Meldungen')}</h2>
             <div className="card notes-box">
               {s.notifications.some((n) => !hiddenNotes.has(n.id)) && <div className="muted small" style={{ marginBottom: 6 }}>{t('Zur Seite wischen zum Entfernen.')}</div>}
-              <ul className="list">
+              <ul className="list tl-notes">
                 {s.notifications.filter((n) => !hiddenNotes.has(n.id) && !silentFor(role, n.kind)).map((n) => (
-                  <li key={n.id} style={{ display: 'block', padding: 0 }}>
+                  <li key={n.id} style={{ display: 'block', padding: 0, ['--c' as string]: noteColor(n) }}>
                     <Swipe className={`note ${n.priority} swipe-row`} onDismiss={() => hideNote(n.id)}>
                       <div className="spacer">
                         <div><strong>{n.title}</strong></div>
@@ -620,37 +741,27 @@ export default function PlayPage() {
               {hiddenNotes.size > 0 && <button type="button" className="ghost small" onClick={() => setHiddenNotes(new Set())}>{t('Entfernte wieder zeigen')}</button>}
             </div>
             {role === 'spieler' && <PlayerMore s={s} act={act} />}
-            {role !== 'zuschauer' && <AlarmSettingsBox hunter={role === 'hunter'} />}
-            {g.host && (
-              <Section title={t('Spiel steuern')} badge={g.is_test ? <span className="badge">{t('Probelauf')}</span> : undefined}>
-                <div className="muted small">{t('Du hast das Spiel erstellt. Es läuft am Stück bis')} {clock(g.ends_at, g.timezone)} ({countdown(g.ends_at, now)}).</div>
-                {g.is_test && live && (
-                  <>
-                    <div className="muted small">{t('Probelauf: Spielzeit vorspulen (Timer laufen sofort ab).')}</div>
-                    <div className="row">
-                      {[1, 5, 15, 60].map((m) => <button key={m} className="small" onClick={() => act(() => api.advance(g.id, m))}>+{m} {t('min')}</button>)}
-                    </div>
-                  </>
-                )}
-                {live && !g.paused && (
-                  <div className="stack">
-                    <input aria-label={t('Grund (freiwillig)')} placeholder={t('Grund (freiwillig)')} value={pauseReason} maxLength={80} onChange={(e) => setPauseReason(e.target.value)} />
-                    <Confirm className="block" label={t('⏸ Spiel pausieren')} confirm={t('Spiel für alle anhalten? Die Zeit steht still, bis du fortsetzt.')}
-                      onYes={() => act(() => api.pause(g.id, pauseReason), t('Spiel pausiert.')).then((ok) => { if (ok) setPauseReason(''); })} />
-                  </div>
-                )}
-                {live && g.paused && g.pause_kind === 'host' && (
-                  <div className="stack">
-                    <button className="primary block big" onClick={() => act(() => api.resume(g.id), t('Das Spiel läuft wieder.'))}>{t('▶ Spiel fortsetzen')}</button>
-                    <Link to={`/spiel/${g.id}/regeln`} className="button block">{t('⚙️ Regeln ändern')}</Link>
-                  </div>
-                )}
-                <Confirm className="ghost" disabled={!live} label={t('Spiel abbrechen')} confirm={t('Spiel jetzt für alle abbrechen? Dann hat keiner gewonnen.')} onYes={() => act(() => api.endGame(g.id))} />
-              </Section>
+            {role !== 'zuschauer' && (
+              <details className="acc">
+                <summary>
+                  <span className="ico" aria-hidden="true" style={{ color: 'var(--yellow)' }}><Icon name="volume" size={19} /></span>
+                  <span className="spacer"><span className="t">{t('Ton & Vibration')}</span></span>
+                  <Icon name="chevron" className="chev" />
+                </summary>
+                <div className="body"><AlarmSettingsBox hunter={role === 'hunter'} /></div>
+              </details>
             )}
+            <details className="acc">
+              <summary>
+                <span className="ico" aria-hidden="true"><Icon name="book" size={19} /></span>
+                <span className="spacer"><span className="t">{t('Spielregeln')}</span><span className="s" style={{ display: 'block' }}>{t('Alles Wichtige in Kürze')}</span></span>
+                <Icon name="chevron" className="chev" />
+              </summary>
+              <div className="body"><RulesSummary config={g.config} /></div>
+            </details>
           </div>
-
-          {tab === 'chat' && <div className="tab-panel"><Chat s={s} open={chatOpen} onOpen={setChatOpen} /></div>}
+          {blitzOpen && <SpeedhuntDialog s={s} act={act} onClose={() => setBlitzOpen(false)} />}
+          {tab === 'chat' && <div className="tab-panel"><Chat s={s} open={chatOpen} onOpen={setChatOpen} onLeave={() => openTab('karte')} /></div>}
 
         </>
       )}
