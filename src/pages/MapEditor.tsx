@@ -20,7 +20,7 @@ import { formatMinutes } from '../shared/format';
 import { api, ZONE_INFO, ZONE_KINDS, type MapFeature, type ZoneKind } from '../lib/engine';
 import {
   areaKm2, bandFromLine, centerOf, checkMap, circleWithArea, clipTo, exitPlaceOk, fieldOfPhase, INSIDE_FIELD, middleOf, nearestExitPlace, outsideShare, pointInside,
-  recommendedFieldKm2, rectWithArea, RESTRICTED_TYPES, restrictedInfo, shrinkArea, spreadPoints, unionAll, type Area, type MapIssue,
+  recommendedFieldKm2, RESTRICTED_TYPES, restrictedInfo, shrinkArea, spreadPoints, unionAll, type Area, type MapIssue,
 } from '../lib/geo';
 import { diffConfig, getGame, updateConfig, type Game } from '../lib/games';
 import { transformScale } from '@turf/turf';
@@ -33,7 +33,7 @@ import { t, lazy } from '../i18n';
 import { Recommend } from '../components/ui';
 
 interface Item { key: string; feature: MapFeature; layer: L.Layer }
-type Tool = 'Polygon' | 'Rectangle' | 'Circle' | 'Marker' | 'Line';
+type Tool = 'Polygon' | 'Circle' | 'Marker' | 'Line';
 interface Pending { kind: ZoneKind; tool: Tool; phase?: number | null; restrictedType?: string; widthM?: number }
 
 let seq = 0;
@@ -46,7 +46,6 @@ const ICON: Record<ZoneKind, string> = {
 
 const TOOL_HINT: Record<Tool, string> = lazy({
   Polygon: 'Tippe die Ecken nacheinander auf die Karte. Zum Abschliessen den ersten Punkt nochmals antippen.',
-  Rectangle: 'Tippe eine Ecke, dann die gegenüberliegende Ecke.',
   Circle: 'Tippe den Mittelpunkt, dann tippe so weit weg, wie der Kreis gross sein soll.',
   Marker: 'Tippe die Stelle auf der Karte an.',
   Line: 'Tippe der Strasse oder den Gleisen entlang. Zum Abschliessen den letzten Punkt nochmals antippen.',
@@ -385,11 +384,17 @@ export default function MapEditorPage() {
   useEffect(() => {
     for (const it of items) {
       if (it.layer instanceof L.Marker) continue;
-      const pm = (it.layer as L.Layer & { pm?: { enable: (o?: object) => void; disable: () => void; enabled: () => boolean } }).pm;
+      const pm = (it.layer as L.Layer & { pm?: { enable: (o?: object) => void; disable: () => void; enabled: () => boolean; enableLayerDrag: () => void; disableLayerDrag: () => void; layerDragEnabled: () => boolean } }).pm;
       if (!pm) continue;
+      // Spielfelder sind immer rund: nur verschieben (Grösse mit + / −), keine Ecken ziehen.
+      const round = it.feature.properties.kind === 'spielfeld';
       if (editable && it.key === selected) {
-        if (!pm.enabled()) pm.enable({ draggable: true, allowSelfIntersection: false });
-      } else if (pm.enabled()) pm.disable();
+        if (round) { if (!pm.layerDragEnabled()) pm.enableLayerDrag(); }
+        else if (!pm.enabled()) pm.enable({ draggable: true, allowSelfIntersection: false });
+      } else {
+        if (pm.enabled()) pm.disable();
+        if (round && pm.layerDragEnabled()) pm.disableLayerDrag();
+      }
     }
   }, [selected, items, editable]);
 
@@ -842,13 +847,13 @@ export default function MapEditorPage() {
     return m ? (m.feature.geometry as GeoJSON.Point).coordinates : null;
   };
 
-  /** Spielfeld als Kreis oder Rechteck mit gewünschter Fläche um den eigenen Standort (ohne Standort: Kartenmitte). */
-  function quickField(km2: number, form: 'kreis' | 'rechteck') {
+  /** Spielfeld als Kreis mit gewünschter Fläche um den eigenen Standort (ohne Standort: Kartenmitte). Spielfelder sind immer rund. */
+  function quickField(km2: number, _form: 'kreis' = 'kreis') {
     const m = map.current;
     if (!m) return;
     const c = me ? L.latLng(me.lat, me.lng) : m.getCenter();
     for (const old of itemsRef.current.filter((x) => x.feature.properties.kind === 'spielfeld' && !x.feature.properties.day_index)) group.current?.removeLayer(old.layer);
-    const shape = form === 'rechteck' ? rectWithArea([c.lng, c.lat], km2) : circleWithArea([c.lng, c.lat], km2);
+    const shape = circleWithArea([c.lng, c.lat], km2);
     const it = addItem({ type: 'Feature', geometry: shape.geometry, properties: { kind: 'spielfeld', name: t('Spielfeld') } });
     const next = [...itemsRef.current.filter((x) => !(x.feature.properties.kind === 'spielfeld' && !x.feature.properties.day_index)), it];
     itemsRef.current = next;
@@ -857,7 +862,7 @@ export default function MapEditorPage() {
     // Nur herauszoomen, wenn das neue Spielfeld nicht ganz sichtbar ist; so sieht man, wie gross es wirklich ist.
     const bounds = (it.layer as L.Polygon).getBounds();
     if (!m.getBounds().contains(bounds)) m.fitBounds(bounds, { padding: [20, 20] });
-    setMsg({ ok: true, text: me ? t('Spielfeld um deinen Standort erstellt. Du kannst es antippen und die Ecken verschieben. Danach „Weiter“.') : t('Spielfeld erstellt. Du kannst es antippen und die Ecken verschieben. Danach „Weiter“.') });
+    setMsg({ ok: true, text: me ? t('Spielfeld um deinen Standort erstellt. Antippen und ziehen zum Verschieben, mit + / − grösser oder kleiner.') : t('Spielfeld erstellt. Antippen und ziehen zum Verschieben, mit + / − grösser oder kleiner.') });
   }
 
   /** Spielfeld mit + / − grösser oder kleiner machen (um die Mitte, Form bleibt gleich). */
@@ -923,6 +928,27 @@ export default function MapEditorPage() {
     setStepIdx(Math.max(0, i));
   }
 
+  // Neues Spiel, Schritt 4: „Spielfeld um mich“ legt Spielfeld, Startpunkt und Fluchtpunkte selbst und schlägt Gefahren vor.
+  const [manual, setManual] = useState(false);
+  const [autoRest, setAutoRest] = useState(false);
+  useEffect(() => {
+    if (!autoRest || !config) return;
+    const f1 = fieldOfPhase(itemsRef.current.map((x) => x.feature), 1);
+    if (!f1) return;
+    setAutoRest(false);
+    if (me && pointInside([me.lng, me.lat], f1)) placePoints('treffpunkt', [[me.lng, me.lat]], 30);
+    else autoMeet();
+    if (config.exit.enabled) autoExits(4);
+    setManual(true);
+    setStepIdx(config.exit.enabled ? 4 : 3);
+    void loadHazards();
+    setMsg({ ok: true, text: t('Spielfeld, Startpunkt{0} sind gesetzt. Prüfe unten die vorgeschlagenen Gefahren und übernimm, was passt.', { 0: config.exit.enabled ? t(' und Fluchtpunkte') : '' }) });
+  }, [autoRest, features]); // eslint-disable-line react-hooks/exhaustive-deps
+  function autoAll(km2: number) {
+    quickField(km2, 'kreis');
+    setAutoRest(true);
+  }
+
   if (!game || !config) {
     return <div className="app">{msg ? <div className="notice error">{msg.text}</div> : <Loader inline />}</div>;
   }
@@ -983,13 +1009,15 @@ export default function MapEditorPage() {
     <div className="app wide map-editor">
       <div className="topbar">
         <Link to={`/spiel/${id}`} className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>
-        <h1>{setup ? t('Schritt 4: Karte') : t('Karte')}</h1>
+        <h1 className={setup ? 'wiz-title' : undefined}>{setup ? t('Neues Spiel · {0} von {1}', { 0: 4, 1: 4 }) : t('Karte')}</h1>
         {editable && !setup && <button className="primary small" onClick={save} disabled={busy || !dirty || !loaded}>{busy ? t('Speichere …') : dirty ? t('Speichern') : t('Gespeichert')}</button>}
       </div>
       {setup && editable && (
-        <div className="notice" style={{ marginBottom: 8 }}>
-          <strong>{t('Letzter Schritt: das Spielfeld.')}</strong> {t('Zeichne, wo gespielt wird, und setze den Startpunkt. Danach bekommst du den Code, mit dem deine Freunde beitreten.')}
-        </div>
+        <>
+          <div className="wiz-prog"><i className="ok" /><i className="ok" /><i className="ok" /><i className="on" /></div>
+          <h2 className="wiz-q">{t('Wo spielt ihr?')}</h2>
+          <p className="wiz-s">{t('Wir legen ein Spielfeld in der passenden Grösse um dich. Gefahren schlagen wir vor, du prüfst sie.')}</p>
+        </>
       )}
       {!editable && <div className="notice">{t('Das Spiel läuft: die Karte ist gesperrt.')}</div>}
 
@@ -1035,7 +1063,14 @@ export default function MapEditorPage() {
         <ZoneProps sel={sel} editable={editable} phases={phases} unitLabel={unitLabel} update={update} remove={remove} close={() => setSelected(null)} />
       )}
 
-      {editable && (
+      {setup && editable && !field1 && !manual && (
+        <div className="stack" style={{ marginBottom: 12 }}>
+          <button type="button" className="primary block big" onClick={() => autoAll(recKm2)}><Icon name="target" /> {me ? t('Spielfeld um mich ({0})', { 0: kmText(recKm2) }) : t('Spielfeld hier in der Kartenmitte ({0})', { 0: kmText(recKm2) })}</button>
+          <button type="button" className="block big" onClick={() => setManual(true)}><Icon name="map" /> {t('Selbst zeichnen')}</button>
+        </div>
+      )}
+
+      {editable && (!setup || field1 || manual) && (
         <div className="checklist">
           <h2 className="section-title split">{t('Deine Karte')} <span className="cl-count">{t('{0} von {1} fertig', { 0: steps.filter((x) => x.id !== 'fertig' && x.done).length, 1: steps.length - 1 })}</span></h2>
           <div className="cl">
@@ -1066,15 +1101,10 @@ export default function MapEditorPage() {
                             <button className="size-btn primary" onClick={() => quickField(recKm2, 'kreis')}>
                               <strong>{t('◯ Kreis')}</strong><span className="small">{kmText(recKm2)}</span>
                             </button>
-                            <button className="size-btn primary" onClick={() => quickField(recKm2, 'rechteck')}>
-                              <strong>{t('▭ Rechteck')}</strong><span className="small">{kmText(recKm2)}</span>
-                            </button>
                           </div>
                           <div className="muted small">{t('Oder selbst zeichnen:')}</div>
                           <div className="tool-row">
                             <button onClick={draw({ kind: 'spielfeld', tool: 'Circle' })}>{t('◯ Kreis')}</button>
-                            <button onClick={draw({ kind: 'spielfeld', tool: 'Rectangle' })}>{t('▭ Rechteck')}</button>
-                            <button onClick={draw({ kind: 'spielfeld', tool: 'Polygon' })}>{t('✎ Eigene Form')}</button>
                           </div>
                           {field1 && editable && (
                             <div className="row" style={{ alignItems: 'center', gap: 10 }}>
@@ -1129,11 +1159,11 @@ export default function MapEditorPage() {
                                     <div key={p} className="phase-row">
                                       <span className="spacer">{own ? '✓' : '○'} {t('Phase')} {p}</span>
                                       <button className="small" onClick={() => copyShrunk(p, 25)}>{t('Vorherige −25 %')}</button>
-                                      <button className="small" onClick={draw({ kind: 'spielfeld', tool: 'Polygon', phase: p })}>{t('✎ Zeichnen')}</button>
+                                      <button className="small" onClick={draw({ kind: 'spielfeld', tool: 'Circle', phase: p })}>{t('◯ Zeichnen')}</button>
                                     </div>
                                   );
                                 })}
-                                <div className="muted small">{t('Tipp: „Vorherige −25 %“ legt eine kleinere Kopie an, deren Ecken du danach verschieben kannst.')}</div>
+                                <div className="muted small">{t('Tipp: „Vorherige −25 %“ legt einen kleineren Kreis an, den du danach verschieben kannst.')}</div>
                               </div>
                             )}
                             {phases > 1 && (
@@ -1202,7 +1232,7 @@ export default function MapEditorPage() {
             <div className="sticky-cta">
               <button className="primary block big" disabled={busy || !loaded || !field1}
                 onClick={async () => { if (!dirty || (await save())) navigate(`/spiel/${id}`, { replace: true }); }}>
-                {busy ? t('Speichere …') : field1 ? t('Fertig: Karte speichern und Freunde einladen') : t('Zuerst das Spielfeld zeichnen')}
+                {busy ? t('Speichere …') : field1 ? t('Passt so: Freunde einladen') : t('Zuerst das Spielfeld festlegen')}
               </button>
             </div>
           )}

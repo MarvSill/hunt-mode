@@ -1,11 +1,11 @@
 :root {
   --bg: #0a0d13;
-  --surface: #131924;
-  --surface-2: #1b2331;
+  --surface: #161d2a;
+  --surface-2: #202a3b;
   --surface-3: #243044;
-  --border: #263044;
+  --border: #34415a;
   --text: #f2f5f9;
-  --muted: #94a1b2;
+  --muted: #c3ccd8;
   --red: #ff4d57;
   --red-2: #ff7a45;
   --yellow: #f5b83d;
@@ -882,3 +882,44 @@ details.acc > .body > .rec:first-child { margin-top: 0; }
 .lrow .row-act.del { color: #f2737a; background: rgba(229,51,61,.12); }
 .lrow .row-act + .row-act { margin-left: -6px; }
 .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Grössere Tippflächen (Apple mind. 44 pt, Google 48 dp) und mehr Kontrast für draussen (2026-12-31) */
+button.small, .button.small { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+.info-btn { width: 26px; height: 26px; min-height: 26px; font-size: 14px; position: relative; }
+.info-btn::after { content: ''; position: absolute; inset: -9px; }
+.lrow .row-act { width: 44px; height: 44px; }
+.chip { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.sos.small { min-height: 44px; padding: 0 16px; font-size: 15px; }
+.iconbtn { width: 48px; height: 48px; min-height: 48px; }
+.nav a, .nav button { min-height: 56px; }
+.tab-panel button, .ping-card button { min-height: 48px; }
+.tiny { font-size: 13px; }
+.lrow .s, .cl-sub, .rec { font-size: 14px; }
+.section-title, .joker-title { color: #dfe5ee; }
+
+/* Spiel erstellen in Schritten: eine Frage pro Bildschirm */
+.wiz-top h1 { flex: 1; text-align: center; font-size: 16px; font-weight: 700; color: var(--muted); }
+.wiz-prog { display: flex; gap: 6px; margin: 0 0 22px; }
+.wiz-prog i { flex: 1; height: 6px; border-radius: 9px; background: var(--surface-3); }
+.wiz-prog i.on { background: var(--grad); }
+.wiz-prog i.ok { background: var(--green); }
+.wiz { display: flex; flex-direction: column; min-height: calc(100dvh - 190px); }
+.wiz-q { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin: 0 2px 8px; }
+.wiz-s { font-size: 16px; color: var(--muted); margin: 0 2px 20px; line-height: 1.4; }
+.wiz-input { height: 62px; font-size: 20px !important; font-weight: 700; border-radius: 18px !important; }
+.wiz-foot { margin-top: auto; padding-top: 20px; position: sticky; bottom: calc(env(safe-area-inset-bottom) + 12px); }
+.wiz-opts { display: flex; flex-direction: column; gap: 10px; }
+.wiz-opt { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--border); text-align: left; color: var(--text); font: inherit; width: 100%; min-height: 0; cursor: pointer; }
+.wiz-opt.on { border-color: var(--red); background: linear-gradient(160deg, rgba(255,77,87,.14), var(--surface) 70%); }
+.wiz-opt .t { display: block; font-size: 18px; font-weight: 800; }
+.wiz-opt .s { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
+.wiz-ic { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; flex: none; background: var(--surface-2); font-size: 24px; }
+.wiz-rad { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); flex: none; }
+.wiz-rad.on { border: 8px solid var(--red); }
+.wiz-sum { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 4px 16px; }
+.wiz-sum > div { display: flex; gap: 12px; align-items: center; padding: 13px 0; font-size: 16px; }
+.wiz-sum > div + div { border-top: 1px solid var(--border); }
+.wiz-sum .k { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; }
+.wiz-adjust { margin-top: 12px; }
+.wiz-title { flex: 1; text-align: center; font-size: 16px !important; font-weight: 700; color: var(--muted); }
+.map-editor .wiz-q { font-size: 26px; }
