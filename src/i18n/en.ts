@@ -1501,4 +1501,8 @@ export const en: Record<string, string> = {
   "Einstellungen": "Settings",
   "Chat: mit den Huntern. Einstellungen: Meldungen, Ton, Regeln.": "Chat: with the hunters. Settings: messages, sound, rules.",
   "Chat: mit jedem Spieler und dem Hunter-Team. Einstellungen: Meldungen, Ton, Regeln.": "Chat: with each player and the hunter team. Settings: messages, sound, rules.",
+  "Aktuell ({0})": "Current ({0})",
+  "Vergangen ({0})": "Past ({0})",
+  "Noch kein Spiel beendet.": "No finished games yet.",
+  "Version {0}": "Version {0}",
 };

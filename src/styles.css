@@ -183,7 +183,7 @@ details.section > div { padding: 0 16px 16px; display: flex; flex-direction: col
 .nav a.active svg, .nav button.active svg { color: var(--accent); }
 .nav .count { position: absolute; margin-left: 22px; margin-top: -4px; background: var(--red); color: #fff; font-size: 11px; border-radius: 999px; min-width: 18px; height: 18px; line-height: 18px; text-align: center; padding: 0 4px; }
 
-.version-tag { margin-top: 16px; text-align: right; font-size: 11px; color: var(--muted); opacity: .7; }
+.version-tag { margin-top: 20px; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
 .center-screen { min-height: 80dvh; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
 
 /* Spiel */
@@ -558,7 +558,7 @@ button.is-loading::after {
 
 .seg { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; gap: 4px; margin-bottom: 14px; }
 .seg button { flex: 1; min-height: 38px; padding: 6px 4px; border-radius: 10px; border: 0; background: none; font-weight: 600; font-size: 14px; color: var(--muted); }
-.seg button.on { background: var(--surface-3); color: var(--text); }
+.seg button.on { background: var(--grad); color: #fff; }
 .seg b { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; line-height: 18px; }
 
 .sheet-bg { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; animation: hm-fade .15s ease-out; }
