@@ -1590,4 +1590,13 @@ export const fr: Record<string, string> = {
   "Die Datei öffnen (Benachrichtigung oder Dateien → Downloads, immer die neueste).": "Ouvre le fichier (notification ou Fichiers → Téléchargements, toujours le plus récent).",
   "„Aktualisieren“ tippen. Fragt das Handy, Chrome erlauben, Apps zu installieren.": "Touche « Mettre à jour ». Si le téléphone le demande, autorise Chrome à installer des apps.",
   "Warnt Play Protect: „Mehr Details“ → „Trotzdem installieren“.": "Si Play Protect avertit : « Plus de détails » → « Installer quand même ».",
+  "Nächster Ping um {0}": "Prochain ping à {0}",
+  "Spielfeld-Stufe {0}/{1}": "Étape du terrain {0}/{1}",
+  "1 Fang": "1 capture",
+  "{0} Fänge": "{0} captures",
+  "1 Blitzjagd": "1 chasse éclair",
+  "1 Ping": "1 ping",
+  "{0} Pings": "{0} pings",
+  "OK": "OK",
+  "„Fang melden“, Spieler bestätigt": "« Signaler une capture », le joueur confirme",
 };

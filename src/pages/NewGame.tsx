@@ -198,9 +198,9 @@ export default function NewGamePage() {
   /** Checkliste oben: was schon erledigt ist und was noch fehlt. */
   const progress: { label: string; done: boolean; sub: string }[] = [
     { label: t('Name'), done: doneName, sub: doneName ? name.trim() : t('fehlt') },
-    { label: t('Spielart'), done: true, sub: presetId === 'eigenes' ? t('Eigenes Spiel') : t(PRESETS.find((x) => x.id === presetId)?.name ?? '') },
-    { label: t('Anpassen'), done: recOk === recAll, sub: t('{0}/{1} empfohlen', { 0: recOk, 1: recAll }) },
-    { label: t('Prüfung'), done: errors === 0, sub: errors ? t('{0} Fehler', { 0: errors }) : t('in Ordnung') },
+    { label: t('Spielart'), done: true, sub: formatMinutes(result.config.game.duration_minutes) },
+    { label: t('Anpassen'), done: recOk === recAll, sub: `${recOk}/${recAll}` },
+    { label: t('Prüfung'), done: errors === 0, sub: errors ? t('{0} Fehler', { 0: errors }) : t('OK') },
   ];
   const todo = !doneName ? t('Noch zu tun: einen Namen eingeben.')
     : errors ? t('Noch zu tun: die rot markierten Punkte bei der Prüfung beheben.')

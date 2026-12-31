@@ -377,10 +377,10 @@ export default function PlayPage() {
   // Fluchtpunkt öffnet mit dem Ende der Spielzeit; danach läuft das Spiel bis alle da sind, höchstens bis deadline_at.
   const exitOpenAt = g.ends_at ? new Date(g.ends_at).getTime() : null;
   const finalEnd = g.deadline_at ?? g.ends_at;
-  const headline = g.paused ? (g.pause_kind === 'host' ? t('PAUSE') : g.pause_kind === 'sicherheit' ? t('WARTEN AUF ALLE') : t('UNTERBROCHEN: NOTFALL'))
+  const headline = ended ? t('Spiel beendet') : g.paused ? (g.pause_kind === 'host' ? t('PAUSE') : g.pause_kind === 'sicherheit' ? t('WARTEN AUF ALLE') : t('UNTERBROCHEN: NOTFALL'))
     : g.status === 'vorsprung' ? t('Jagd in {0}', { 0: countdown(g.hunt_start_at, now) })
     : g.status === 'finale' && exitOpenAt && now < exitOpenAt ? t('Fluchtpunkt öffnet in {0}', { 0: countdown(g.ends_at, now) })
-    : g.config.exit.enabled && exitOpenAt && now >= exitOpenAt ? t('Fluchtpunkt offen · Schluss in {0}', { 0: countdown(finalEnd, now) })
+    : g.config.exit.enabled && exitOpenAt && now >= exitOpenAt ? t('Fluchtpunkt noch {0} offen', { 0: countdown(finalEnd, now) })
     : ended ? t('Spiel beendet') : t('Ende in {0}', { 0: countdown(g.ends_at, now) });
 
   const myTag = s.participants.find((p) => p.id === s.me.id)?.tag;
@@ -414,7 +414,6 @@ export default function PlayPage() {
             : <span className="av" style={{ width: 36, height: 36 }}><Icon name="eye" size={18} /></span>}
           <div style={{ minWidth: 0 }}>
             <div className={`play-role ${role === 'spieler' ? 'spieler' : role === 'zuschauer' ? 'zuschauer' : 'hunter'}`}>{roleLabel}</div>
-            <div className="play-game">{g.name}{g.is_test ? t(' · Probelauf') : ''}{(g.phase_count ?? 0) > 1 && g.config.zone.shrink_every_minutes > 0 && t(' · Spielfeld-Stufe {0}/{1}', { 0: g.phase, 1: g.phase_count })}</div>
           </div>
         </div>
         <div className={`play-time${g.paused ? ' paused' : ''}`}>{headline}</div>
