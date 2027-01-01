@@ -96,6 +96,8 @@ export default function MapEditorPage() {
   const [loaded, setLoaded] = useState(false);
   const [preview, setPreview] = useState(1);
   const [hazards, setHazards] = useState<HazardSuggestion[] | null>(null);
+  /** Für welches Spielfeld die Gefahren-Vorschläge gesucht wurden. */
+  const hazardSig = useRef('');
   const [hazardBusy, setHazardBusy] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   /** Kurz oben auf der Karte: neue Grösse beim Drücken von + / −. */
@@ -706,6 +708,7 @@ export default function MapEditorPage() {
     if (!field1) return setMsg({ ok: false, text: t('Zeichne zuerst das Spielfeld.') });
     setHazardBusy(true);
     setMsg(null);
+    hazardSig.current = JSON.stringify(field1.geometry);
     try {
       const list = await suggestHazards(field1);
       setHazards(list);
@@ -733,6 +736,7 @@ export default function MapEditorPage() {
     let list = hazards;
     if (!list) {
       setHazardBusy(true);
+      hazardSig.current = JSON.stringify(field1.geometry);
       try { list = await suggestHazards(field1); } catch { list = null; } finally { setHazardBusy(false); }
       if (!list) return setMsg({ ok: false, text: t('OpenStreetMap ist gerade nicht erreichbar. Versuch es später nochmals oder zeichne die Sperrzonen selbst.') });
     }
@@ -742,7 +746,12 @@ export default function MapEditorPage() {
   }
 
   function takeHazards(list: HazardSuggestion[]) {
-    const added = list.map((h) => addItem({ type: 'Feature', geometry: h.shape.geometry, properties: { kind: 'sperrzone', name: h.name, restricted_type: h.type } }));
+    // Nur was im Spielfeld liegt (falls das Spielfeld seit der Suche geändert wurde).
+    const field1 = fieldOfPhase(features, 1);
+    const added = list.flatMap((h) => {
+      const shape = field1 ? clipTo(h.shape, field1) : h.shape;
+      return shape ? [addItem({ type: 'Feature', geometry: shape.geometry, properties: { kind: 'sperrzone', name: h.name, restricted_type: h.type } })] : [];
+    });
     setItems((prev) => [...prev, ...added]);
     setHazards((prev) => (prev ?? []).filter((h) => !list.includes(h)));
     setDirty(true);
@@ -941,6 +950,18 @@ export default function MapEditorPage() {
   useEffect(() => {
     if (gefahrOpen && hasField && hazards === null && !hazardBusy && editable) void loadHazards();
   }, [gefahrOpen, hasField]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Spielfeld geändert: alte Vorschläge verwerfen (neu suchen) und Gefahrenzonen, die hinausragen, gleich zuschneiden.
+  const fieldNow = fieldOfPhase(features, 1);
+  const fieldSig = fieldNow ? JSON.stringify(fieldNow.geometry) : '';
+  useEffect(() => {
+    if (!editable || !fieldNow) return;
+    if (hazards !== null && hazardSig.current !== fieldSig) {
+      setHazards(null);
+      if (gefahrOpen && !hazardBusy) void loadHazards();
+    }
+    if (items.some((it) => INSIDE_FIELD.includes(it.feature.properties.kind) && isArea(it.feature) && outsideShare(asArea(it.feature), fieldNow) > 0.001)) clipAll();
+  }, [fieldSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!game || !config) {
     return <div className="app">{msg ? <div className="notice error">{msg.text}</div> : <Loader inline />}</div>;
