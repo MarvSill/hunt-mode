@@ -28,24 +28,13 @@ import { getPreset } from '../shared/presets';
 import { distributeRoles, lobbyIssues } from '../shared/roles';
 import { validateConfig } from '../shared/validation';
 import Loader from '../components/Loader';
-import { t, lazy } from '../i18n';
-import Guide, { type GuideStep } from '../components/Guide';
+import { t } from '../i18n';
 import InviteFriends from '../components/InviteFriends';
 /** Lobby: Personen nach Rolle sortiert (Spieler, Hunter, Zuschauer, noch offen). */
 const ROLE_ORDER = ['spieler', 'hunter', 'zuschauer', 'offen'];
 
 const ASSIGNABLE: Role[] = ['offen', 'spieler', 'hunter', 'zuschauer'];
 const WISHABLE: Role[] = ['spieler', 'hunter', 'zuschauer'];
-
-/** Helfer in der Lobby: die letzten Schritte bis zum Start. */
-const LOBBY_GUIDE: GuideStep[] = lazy([
-  { title: 'Fast geschafft!', text: 'Noch ein paar Schritte, dann kann es losgehen. Ich zeige sie dir der Reihe nach.' },
-  { target: 'todo-0', title: 'Karte', text: 'Zeichne das Spielfeld und setze den Startpunkt (und die Fluchtpunkte). Die Karte führt dich Schritt für Schritt.' },
-  { target: 'todo-1', title: 'Freunde einladen', text: 'Lade deine Freunde oben mit einem Tippen ein, oder teile den Code oder den Link. Wer annimmt oder den Link öffnet, ist im Spiel.' },
-  { target: 'todo-2', title: 'Rollen', text: 'Lege fest, wer Spieler und wer Hunter ist, oder tippe auf "Zufällig". Wähle auch deine eigene Rolle.' },
-  { target: 'todo-3', title: 'Alle bereit', text: 'Jeder bestätigt in seiner App, dass er die Regeln gelesen hat.' },
-  { target: 'start', title: 'Start', text: 'Sind alle Haken grün, startest du hier. Der Vorsprung beginnt, sobald alle den Sicherheitshinweis bestätigt haben.' },
-]);
 
 export default function GamePage() {
   const { id } = useParams<{ id: string }>();
@@ -56,9 +45,6 @@ export default function GamePage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  // Helfer in der Lobby (Host): beim ersten Mal von selbst, sonst über "?".
-  const [guide, setGuide] = useState(() => { try { return !localStorage.getItem('hm-guide-lobby'); } catch { return false; } });
-  const closeGuide = () => { setGuide(false); try { localStorage.setItem('hm-guide-lobby', '1'); } catch { /* egal */ } };
   const [starting, setStarting] = useState(false);
   const [hasField, setHasField] = useState<boolean | null>(null);
 
@@ -204,9 +190,7 @@ export default function GamePage() {
         <Link to="/" className="button ghost back" aria-label={t('Zurück')}><Icon name="back" /></Link>
         <h1>{game.name}</h1>
         <span className="badge">{STATUS_LABELS[game.status] ?? game.status}</span>
-        {inLobby && isHost && <button type="button" className="ghost icon-btn" aria-label={t('Helfer')} onClick={() => setGuide(true)}><Icon name="help" /></button>}
       </div>
-      {inLobby && isHost && guide && <Guide steps={LOBBY_GUIDE} onClose={closeGuide} />}
 
       {!inLobby && (
         <Link to={`/spiel/${game.id}/live`} className="button primary block big" style={{ marginBottom: 12 }}>

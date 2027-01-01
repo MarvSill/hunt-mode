@@ -29,7 +29,6 @@ import Swipe from '../components/Swipe';
 import SafetyNotice, { needsSafety } from './SafetyNotice';
 import SpectatorPanel, { speedText } from './SpectatorPanel';
 import HunterDraw from './HunterDraw';
-import Guide, { type GuideStep } from '../components/Guide';
 import { setMapSettings, useMapSettings } from '../lib/mapStyle';
 import { DeviceAlert, useOutsideVibration, useRadarAlarm } from './Alerts';
 import { emergencyText } from '../lib/emergency';
@@ -108,24 +107,6 @@ function noteColor(n: Notification): string {
   if (/phase|zone|exit/.test(k) || n.priority === 'hoch') return '#f5b83d';
   return '#5b6677';
 }
-
-/** Hinweise beim ersten Spiel als Spieler. */
-const TIPS_PLAYER: GuideStep[] = lazy([
-  { target: 'me', title: 'Das bist du', text: 'Dein Buchstabe. So heissen deine Pings auf der Karte (A1, A2 …).' },
-  { target: 'ping', title: 'Nächster Ping', text: 'Dann sehen die Hunter, wo du gerade bist. Nur diesen Moment, nicht live. Dein Handy klingelt.' },
-  { target: 'map', title: 'Karte', text: 'Mit ⛶ oben rechts wird sie gross. Dort hast du auch deine Joker.' },
-  { target: 'tabs', title: 'Unten', text: 'Chat: mit den Huntern. Einstellungen: Meldungen, Ton, Regeln.' },
-  { target: 'sos', title: 'SOS', text: 'Nur im echten Notfall. Das Spiel stoppt und alle kommen helfen.' },
-]);
-
-/** Hinweise beim ersten Spiel als Hunter. */
-const TIPS_HUNTER: GuideStep[] = lazy([
-  { target: 'me', title: 'Das bist du', text: 'Dein Zeichen im Hunter-Team.' },
-  { target: 'map', title: 'Pings', text: 'Die farbigen Punkte sind die Pings der Spieler (A1, A2 …). Gelb umrandet = der neueste. Mit ⛶ wird die Karte gross.' },
-  { target: 'ping', title: 'Nächster Ping', text: 'Dann kommt der nächste Standort der Spieler.' },
-  { target: 'tabs', title: 'Unten', text: 'Chat: mit jedem Spieler und dem Hunter-Team. Einstellungen: Meldungen, Ton, Regeln.' },
-  { target: 'sos', title: 'SOS', text: 'Nur im echten Notfall. Das Spiel stoppt und alle kommen helfen.' },
-]);
 
 export default function PlayPage() {
   const { id } = useParams<{ id: string }>();
@@ -246,13 +227,6 @@ export default function PlayPage() {
   const [sheet, setSheet] = useState<null | 'joker' | 'fangen' | 'anzeige'>(null);
   /** Einstellungen: eigene Seite für Meldungen, Ton und Regeln (statt Aufklappen). */
   const [subPage, setSubPage] = useState<null | 'meldungen' | 'ton' | 'regeln'>(null);
-  // Erstes Spiel in dieser Rolle: kurze Hinweise direkt auf der Karte (danach nie wieder).
-  const [tipsDone, setTipsDone] = useState<Record<string, boolean>>({});
-  const tipKey = `hm-tips-${s?.me.role ?? ''}`;
-  const tips = !!s && (s.me.role === 'spieler' || s.me.role === 'hunter') && tab === 'karte'
-    // Erst nach dem Sicherheitshinweis und wenn das Spiel wirklich läuft (nicht während "Warten auf alle").
-    && ['vorsprung', 'laeuft', 'finale'].includes(s.game.status) && s.me.safety_ok && !s.game.paused && !tipsDone[tipKey] && (() => { try { return !localStorage.getItem(tipKey); } catch { return false; } })();
-  const closeTips = () => { setTipsDone((d) => ({ ...d, [tipKey]: true })); try { localStorage.setItem(tipKey, '1'); } catch { /* egal */ } };
   const [pauseReason, setPauseReason] = useState('');
   const tracker = useTracker(id, tracking, kick);
   const hasCompass = useCompass(tracking);
@@ -598,7 +572,6 @@ export default function PlayPage() {
                 </div>
               );
             })()}
-            {tips && <Guide steps={role === 'spieler' ? TIPS_PLAYER : TIPS_HUNTER} onClose={closeTips} />}
             {sheet === 'fangen' && <ClaimSheet s={s} act={act} pos={pos} onClose={() => setSheet(null)} />}
             {(sheet === 'joker' || sheet === 'anzeige') && (
               <div className="overlay sheet" role="dialog" aria-label={sheet === 'joker' ? t('Joker') : t('Anzeige')} onClick={() => setSheet(null)}>
