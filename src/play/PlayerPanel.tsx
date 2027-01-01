@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { api, clock, countdown, ITEM_HELP, ITEM_LABELS } from '../lib/engine';
 import { formatMinutes } from '../shared/format';
 import { colorFor, Confirm, nameOf, Section, tagOf, type PanelProps } from './common';
@@ -134,7 +135,29 @@ export function JokerBox({ s, now, act, running, list = false }: Pick<PanelProps
 /** Ein Hunter meldet einen Fang: Fenster mitten auf dem Bildschirm (über allem, auch über Chat und grosser Karte). */
 export function CatchAsk({ s, act, now }: Pick<PanelProps, 's' | 'act' | 'now'>) {
   const pendingCatch = s.me.role === 'spieler' ? s.catches.find((c) => c.runner_id === s.me.id && c.status === 'wartet_auf_bestaetigung') : undefined;
+  // Nach dem zweiten Nein prüft der Server den GPS-Abstand: kurz eine Animation zeigen.
+  const [checking, setChecking] = useState(false);
+  if (checking) {
+    return (
+      <div className="overlay sheet catch-ask" role="alertdialog" aria-modal="true" aria-label={t('Fang wird geprüft …')}>
+        <div className="card stack sheet-card catch-check">
+          <div className="radar-pulse" aria-hidden="true"><span /><span /><Icon name="hand" size={30} /></div>
+          <strong style={{ fontSize: 21, textAlign: 'center' }}>{t('Fang wird geprüft …')}</strong>
+          <div className="muted" style={{ textAlign: 'center' }}>{t('Der GPS-Abstand zwischen dir und dem Hunter entscheidet.')}</div>
+        </div>
+      </div>
+    );
+  }
   if (!pendingCatch) return null;
+  const again = s.notifications.some((n) => n.kind === 'catch_confirm' && n.payload?.catch_id === pendingCatch.id && n.payload?.again === true);
+  const sayNo = async () => {
+    if (!again) { await act(() => api.catchRespond(pendingCatch.id, false)); return; }
+    setChecking(true);
+    const wait = new Promise((r) => setTimeout(r, 2500));
+    await act(() => api.catchRespond(pendingCatch.id, false));
+    await wait;
+    setChecking(false);
+  };
   const exp = pendingCatch.expires_at ? new Date(pendingCatch.expires_at).getTime() : null;
   const total = exp != null && pendingCatch.at ? exp - new Date(pendingCatch.at).getTime() : 0;
   const left = exp != null ? exp - now : 0;
@@ -146,14 +169,14 @@ export function CatchAsk({ s, act, now }: Pick<PanelProps, 's' | 'act' | 'now'>)
         <div className="row" style={{ flexWrap: 'nowrap', gap: 14 }}>
           {htag && pendingCatch.hunter_id ? <TagAvatar tag={htag} color={colorFor(s, pendingCatch.hunter_id)} size={52} /> : <span className="ri big red"><Icon name="hand" size={26} /></span>}
           <div className="spacer" style={{ minWidth: 0 }}>
-            <strong style={{ fontSize: 21 }}>{t('Wurdest du gefangen?')}</strong>
-            <div className="muted">{t('{0} meldet: Du bist gefangen.', { 0: nameOf(s, pendingCatch.hunter_id) })}</div>
+            <strong style={{ fontSize: 21 }}>{again ? t('Wurdest du doch gefangen?') : t('Wurdest du gefangen?')}</strong>
+            <div className="muted">{again ? t('{0} meldet den Fang noch einmal.', { 0: nameOf(s, pendingCatch.hunter_id) }) : t('{0} meldet: Du bist gefangen.', { 0: nameOf(s, pendingCatch.hunter_id) })}</div>
           </div>
           {exp != null && <Ring pct={total > 0 ? left / total : 0} big={countdown(pendingCatch.expires_at, now)} size={66} />}
         </div>
-        <span className="small muted">{t('Stimmt das? Antwort bis {0}. Ohne Antwort entscheidet der GPS-Abstand.', { 0: clock(pendingCatch.expires_at) })}</span>
+        <span className="small muted">{again ? t('Sagst du wieder Nein, entscheidet der GPS-Abstand (höchstens 8 m).') : t('Stimmt das? Antwort bis {0}. Ohne Antwort entscheidet der GPS-Abstand.', { 0: clock(pendingCatch.expires_at) })}</span>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <button className="block big" style={{ flex: 1 }} onClick={() => act(() => api.catchRespond(pendingCatch.id, false))}>{t('Nein, stimmt nicht')}</button>
+          <button className="block big" style={{ flex: 1 }} onClick={() => void sayNo()}>{t('Nein, stimmt nicht')}</button>
           <button className="primary block big" style={{ flex: 1 }} onClick={() => act(() => api.catchRespond(pendingCatch.id, true))}>{t('Ja, gefangen')}</button>
         </div>
       </div>

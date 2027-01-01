@@ -1038,3 +1038,50 @@ body:has(.play-full) { overflow: hidden; overscroll-behavior: none; }
 .sub-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
 .sub-head h2 { margin: 0; font-size: 22px; }
 .sub-page .notes-box { max-height: none; overflow: visible; }
+
+/* Sicherheitshinweis: immer ganz sichtbar, auch auf Android mit Systemleiste (ohne dvh). */
+.safety-overlay { z-index: 5000; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+/* Karte oben: Kreis, Zeiten, SOS und Knöpfe gleich hoch (42 px), Mitte auf einer Linie. */
+/* Kopfzeile auf der Karte: höchstens 2 Zeilen. */
+.hud-line1, .hud-line2 { align-items: center; flex-wrap: nowrap; gap: 6px; }
+.hud-line1 .map-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; min-height: 38px; padding: 5px 9px; font-size: 13.5px; gap: 4px; }
+.hud-line1 .spacer { flex: 1 1 0; min-width: 0; }
+.hud-line1 .sos { flex: none; min-height: 38px; padding: 0 11px; font-size: 15px; letter-spacing: .02em; }
+.hud-line1 .hud-me { width: 38px; height: 38px; font-size: 13px; }
+.map-fill .hud-line2 .hud-chips { flex: 1; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.map-fill .hud-line2 .hud-chips:empty { visibility: hidden; }
+.map-fill .hud-line2 .hud-chips .map-chip { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+.map-fill .hud-ctl { flex: none; }
+.map-fill .hud-ctl button.map-chip { min-height: 40px; height: 40px; min-width: 40px; width: 40px; }
+@media (max-width: 370px) { .hud-line1 .map-chip { font-size: 13px; padding: 6px 8px; } .hud-line1 .sos { padding: 0 10px; } }
+/* Knöpfe unten: kein grauer Kasten (Schatten wurden am Rand der Leiste abgeschnitten). */
+.map-fill .map-actions-row { padding: 12px; margin: -12px; }
+
+/* Hinweise wie echte Benachrichtigungen: ganz oben bündig (auch über Notch/Dynamic Island), fest, gut lesbar, gleiten herein. */
+.toasts { top: 0; left: 0; right: 0; max-width: none; gap: 0; z-index: 4000; }
+.toast-wrap { animation: toast-in .28s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes toast-in { from { transform: translateY(-110%); } to { transform: none; } }
+.toast { background: #1b2130; border: none; border-bottom: 4px solid var(--blue); border-radius: 0 0 20px 20px; opacity: 1;
+  padding: calc(env(safe-area-inset-top) + 12px) 18px 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .65); font-size: 16px; line-height: 1.35; cursor: pointer; }
+.toast strong { display: block; font-size: 16px; }
+.toast .small { font-size: 15px; color: #d7dce6; margin-top: 2px; }
+.toast.hoch { border-bottom-color: var(--yellow); background: #1b2130; }
+.toast.kritisch { border-bottom-color: var(--red); background: #4a1a1d; }
+.toast.ok { border-bottom-color: var(--green); }
+@media (min-width: 700px) { .toasts { max-width: 640px; margin: 0 auto; } }
+
+/* Fang wird geprüft: pulsierende Ringe um die Hand. */
+.catch-check { align-items: center; padding-top: 28px; padding-bottom: 28px; }
+.radar-pulse { position: relative; width: 96px; height: 96px; display: grid; place-items: center; color: var(--yellow); }
+.radar-pulse span { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--yellow); animation: radar-ring 1.6s ease-out infinite; }
+.radar-pulse span + span { animation-delay: .8s; }
+@keyframes radar-ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+
+/* Wiederholung im Vollbild: Steuerung über die ganze Breite ganz unten. */
+.map-fullscreen .map-overlay-bl:has(.replay-ctl) { left: 0; right: 0; bottom: 0; max-width: none; align-items: stretch; }
+.replay-ctl.on-map { width: 100%; border-radius: 18px 18px 0 0; border-width: 1px 0 0; background: #0d1117; gap: 6px;
+  padding: 10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+/* SOS füllt den Rest der ersten Zeile (keine Lücke). Zentrieren und Norden ohne dunkles Kästchen, nur das Zeichen mit Schatten. */
+.hud-line1 .sos { flex: 1 1 auto; min-width: 64px; }
+.map-fill .hud-ctl button.map-chip { background: transparent; border: none; box-shadow: none; color: #fff; font-size: 24px; font-weight: 900;
+  text-shadow: 0 0 3px #000, 0 0 6px rgba(0,0,0,.8), 0 1px 2px #000; }

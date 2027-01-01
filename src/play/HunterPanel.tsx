@@ -13,7 +13,7 @@ export function ClaimSheet({ s, act, pos, onClose }: Pick<PanelProps, 's' | 'act
       <div className="card stack sheet-card" onClick={(e) => e.stopPropagation()}>
         <Grip />
         <strong style={{ fontSize: 22 }}>{t('Wen hast du gefangen?')}</strong>
-        <span className="small muted">{t('Beim Spieler erscheint sofort die Frage. Bestätigt er, ist er gefangen. Lehnt er ab, gilt der Fang nicht.')}</span>
+        <span className="small muted">{t('Beim Spieler erscheint sofort die Frage, egal wie weit ihr auseinander seid. Bestätigt er, ist er gefangen. Lehnt er ab, kannst du innerhalb von 20 s noch einmal melden: sagt er wieder Nein, entscheidet der GPS-Abstand (höchstens 8 m).')}</span>
         <div className="pick-grid">
           {free.filter((p) => p.state !== 'notfall').map((p) => (
             <button key={p.id} type="button" className="pick" disabled={!live} onClick={() => {
