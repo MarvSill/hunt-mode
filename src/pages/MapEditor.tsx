@@ -1041,7 +1041,8 @@ export default function MapEditorPage() {
         ))}
         {shrink !== 'aus' && phases > 1 && <span><i className="swatch dashed" />{t('spätere Grenze')}</span>}
       </div>
-      {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
+      {/* Nur Fehler zeigen: was gut geklappt hat, sieht man auf der Karte. */}
+      {msg && !msg.ok && <div className="notice error" style={{ marginBottom: 12 }}>{msg.text}</div>}
 
       {sel && (
         <ZoneProps sel={sel} editable={editable} phases={phases} unitLabel={unitLabel} update={update} remove={remove} close={() => setSelected(null)} />
