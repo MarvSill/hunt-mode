@@ -335,3 +335,4 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2027-01-01 Keine Erfolgsmeldungen beim Erstellen und im Karten-Editor (z. B. „verschoben“, „angepasst“): nur Fehler und echte Hinweise.
 - 2027-01-01 Gefahren nur im Spielfeld: übernommene Vorschläge werden aufs aktuelle Spielfeld zugeschnitten; ändert sich das Spielfeld, werden alte Vorschläge verworfen und neu gesucht, und Gefahrenzonen, die hinausragen, werden sofort zugeschnitten.
 - 2027-01-01 Kein Helfer (Figur mit Schritten) mehr in der Lobby und im Spiel. Hilfe nur über das „?“ auf der Startseite.
+- 2027-01-01 Erstellen, Schritt 1: nur der Name. Keine Auswahl früherer Spiele oder Varianten mehr (auch kein „Als Variante speichern“). Frühere Spiele nochmal: über Vergangen → Nochmal spielen (Karte und Leute fragt die Rückfrage dort).
