@@ -1505,4 +1505,6 @@ export const en: Record<string, string> = {
   "Vergangen ({0})": "Past ({0})",
   "Noch kein Spiel beendet.": "No finished games yet.",
   "Version {0}": "Version {0}",
+  "Sicherheitshinweis: wann du ihn in welchem Spiel bestätigt hast, mit Wortlaut, Rolle, Gerät und IP-Adresse. Nur für den Betreiber, als Nachweis falls etwas passiert. Bleibt auch nach dem Löschen eines Spiels oder Kontos erhalten und wird nach 10 Jahren gelöscht.": "Safety notice: when you confirmed it and in which game, with the wording, role, device and IP address. Only for the operator, as proof in case something happens. Kept even after a game or account is deleted, and deleted after 10 years.",
+  "Ausgenommen ist der Nachweis zum Sicherheitshinweis (siehe oben).": "Except the proof for the safety notice (see above).",
 };

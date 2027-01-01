@@ -26,7 +26,7 @@ import MapStylePicker from '../components/MapStylePicker';
 import { SpeedhuntButtons, SpeedhuntDialog } from './SpeedhuntMap';
 import Loader from '../components/Loader';
 import Swipe from '../components/Swipe';
-import SafetyNotice from './SafetyNotice';
+import SafetyNotice, { needsSafety } from './SafetyNotice';
 import SpectatorPanel, { speedText } from './SpectatorPanel';
 import HunterDraw from './HunterDraw';
 import Guide, { type GuideStep } from '../components/Guide';
@@ -460,7 +460,7 @@ export default function PlayPage() {
       )}
       {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 8 }} onClick={() => setMsg(null)}>{msg.text}</div>}
 
-      {!ended && <SafetyNotice s={s} act={act} />}
+      {!ended && <SafetyNotice s={s} act={act} withLocation={wantsTracking && !bgOk} onLocationOk={() => { try { localStorage.setItem('hm-bg-consent', '1'); } catch { /* egal */ } setBgOk(true); }} />}
       {!ended && <DeviceAlert tracker={tracker} tracking={tracking} />}
       {!ended && <EmergencyBox s={s} act={act} showMap={() => setTab('karte')} />}
     </>
@@ -468,7 +468,7 @@ export default function PlayPage() {
 
   return (
     <div className={`app wide play${!ended && tab === 'karte' ? ' play-full' : ''}`}>
-      {wantsTracking && !bgOk && (
+      {wantsTracking && !bgOk && !(!ended && needsSafety(s)) && (
         <BackgroundDisclosure onOk={() => { try { localStorage.setItem('hm-bg-consent', '1'); } catch { /* egal */ } setBgOk(true); }} onLeave={() => navigate('/')} />
       )}
       {ended && (

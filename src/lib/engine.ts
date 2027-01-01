@@ -156,6 +156,9 @@ export const api = {
   pause: (g: string, reason: string) => rpc('host_pause', { p_game_id: g, p_reason: reason }),
   resume: (g: string) => rpc('host_resume', { p_game_id: g }),
   safetyConfirm: (g: string) => rpc('safety_confirm', { p_game_id: g }),
+  /** Bestätigen mit Nachweis (Wortlaut, Sprache, Gerät), nur für den Betreiber gespeichert. */
+  safetyAccept: (g: string, a: { version: string; locale: string; text: string; platform: string; appVersion: string }) =>
+    rpc('safety_accept', { p_game_id: g, p_text_version: a.version, p_locale: a.locale, p_text: a.text, p_platform: a.platform, p_app_version: a.appVersion }),
   safetyForce: (g: string) => rpc('safety_force_start', { p_game_id: g }),
 };
 

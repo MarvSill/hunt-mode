@@ -24,6 +24,7 @@ export default function PrivacyPage() {
           <li>{t('Standort: nur während eines laufenden Spiels, alle 5 Sekunden. Der Weg wird aufgezeichnet, damit die Teilnehmenden ihn nach Spielende in der Wiederholung ansehen können. 30 Tage nach Spielende werden die Wege automatisch gelöscht, ausser jemand aus dem Spiel hat „Für immer behalten“ gedrückt. Wird das Spiel gelöscht, werden sie sofort mit gelöscht.')}</li>
           <li>{t('Spielinhalte: Chat-Nachrichten, Meldungen, Fänge und Ergebnisse deiner Spiele.')}</li>
           <li>{t('Handy-App (Android/iPhone): Damit Pings auch bei gesperrtem Bildschirm stimmen, sendet die Handy-App den Standort während eines laufenden Spiels auch im Hintergrund. Das Handy zeigt dabei immer eine Benachrichtigung. Nach Spielende oder beim Verlassen des Spiels hört das sofort auf. Ausserhalb von Spielen wird nie ein Standort erfasst.')}</li>
+          <li>{t('Sicherheitshinweis: wann du ihn in welchem Spiel bestätigt hast, mit Wortlaut, Rolle, Gerät und IP-Adresse. Nur für den Betreiber, als Nachweis falls etwas passiert. Bleibt auch nach dem Löschen eines Spiels oder Kontos erhalten und wird nach 10 Jahren gelöscht.')}</li>
           <li>{t('Blockieren und Melden: wen du blockiert hast, und gemeldete Nachrichten mit Grund. Meldungen sieht nur der Betreiber, um Missbrauch zu prüfen.')}</li>
         </ul>
         <strong>{t('Wer die Daten sieht')}</strong>
@@ -31,7 +32,7 @@ export default function PrivacyPage() {
         <strong>{t('Wo die Daten liegen')}</strong>
         <p style={{ margin: 0 }}>{t('Bei Supabase in Frankfurt (EU). Die Karte stammt von OpenStreetMap.')}</p>
         <strong>{t('Löschen')}</strong>
-        <p style={{ margin: 0 }}>{t('Unter Profil &gt; Konto löschen entfernst du dein Konto mit allen Daten sofort und endgültig. Spiele, die du erstellt hast, werden mitgelöscht.')}</p>
+        <p style={{ margin: 0 }}>{t('Unter Profil &gt; Konto löschen entfernst du dein Konto mit allen Daten sofort und endgültig. Spiele, die du erstellt hast, werden mitgelöscht.')} {t('Ausgenommen ist der Nachweis zum Sicherheitshinweis (siehe oben).')}</p>
         <strong>{t('Deine Rechte')}</strong>
         <p style={{ margin: 0 }}>{t('Du kannst Auskunft über deine Daten verlangen, sie berichtigen oder löschen lassen. Das meiste kannst du direkt im Profil selbst ändern oder löschen.')}</p>
         <strong>{t('Kontakt')}</strong>
