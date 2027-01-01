@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api, type GameState } from '../lib/engine';
 import { nameTag, type PanelProps } from './common';
 import { getLang, t } from '../i18n';
@@ -41,7 +42,8 @@ export default function SafetyNotice({ s, act, withLocation = false, onLocationO
     // Nur in der Handy-App (dort läuft der Standort auch im Hintergrund).
     const showLoc = isNative;
     const fullText = [t('Bevor es losgeht'), intro, ...rules.map((r) => `- ${r}`), ...(showLoc ? [t('Standort im Spiel'), locIntro, ...loc.map((r) => `- ${r}`)] : []), `[x] ${check}`].join('\n');
-    return (
+    // Über allem (auch über den Karten-Knöpfen und der unteren Leiste), damit "Verstanden" immer erreichbar ist.
+    return createPortal(
       <div className="overlay" role="dialog" aria-modal="true" aria-label={t('Bevor es losgeht')}>
         <div className="card stack" style={{ maxWidth: 460, width: '100%', background: 'var(--surface)', maxHeight: '90dvh', overflowY: 'auto' }}>
           <strong style={{ fontSize: 20 }}>⚠️ {t('Bevor es losgeht')}</strong>
@@ -70,7 +72,8 @@ export default function SafetyNotice({ s, act, withLocation = false, onLocationO
             if (ok) onLocationOk?.();
           }}>{t('Verstanden')}</button>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
   return <SafetyWaiting s={s} act={act} />;

@@ -1511,4 +1511,5 @@ export const en: Record<string, string> = {
   "Die App stellt alles passend zu euch ein": "The app sets everything up to suit you",
   "Personen und Zeit wählst du gleich, den Rest stellt die App ein.": "You choose people and time next, the app sets the rest.",
   "Übernommen werden Personen, Zeit und Regeln. Du kannst alles in den nächsten Schritten ändern.": "People, time and rules are taken over. You can change everything in the next steps.",
+  "Noch 1 Blitzjagd im Spiel. Dieselbe Person geht nicht zweimal hintereinander.": "1 blitz hunt left in the game. The same person can’t be hunted twice in a row.",
 };

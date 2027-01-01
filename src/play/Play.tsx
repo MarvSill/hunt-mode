@@ -5,7 +5,7 @@ import { App as CapApp } from '@capacitor/app';
 import Icon, { type IconName } from '../components/Icon';
 import MapView, { type Marker } from '../components/MapView';
 import RulesSummary from '../components/RulesSummary';
-import { api, clock, countdown, ITEM_LABELS, SOURCE_LABELS, STATE_LABELS, type MapFeature, type Notification } from '../lib/engine';
+import { api, clock, countdown, ITEM_LABELS, SOURCE_LABELS, STATE_LABELS, type GameState, type MapFeature, type Notification } from '../lib/engine';
 import { errorText } from '../lib/supabase';
 import { useTracker } from '../lib/tracker';
 import { useGameState, useNow } from '../lib/useGame';
@@ -70,7 +70,8 @@ function beep(critical: boolean) {
 }
 
 /** Eigener Standort: immer rot, für alle (Spieler und Hunter). */
-const ME_COLOR = '#ff3b30';
+/** Eigener Punkt: in der eigenen Farbe (Spieler wie die eigenen Pings, Hunter rot), nie im Hunter-Rot für Spieler. */
+const ownColor = (s: GameState) => colorFor(s, s.me.id);
 
 /**
  * Spieler sehen diese Meldungen nicht (das Handy klingelt trotzdem): beim Ping und bei der Blitzjagd wissen sie es ohnehin,
@@ -95,6 +96,18 @@ const PUSH_KINDS: Record<string, Set<string>> = {
   zuschauer: new Set(['emergency', 'emergency_end']),
 };
 const pushFor = (role: string | undefined, kind: string) => !!PUSH_KINDS[role ?? 'zuschauer']?.has(kind);
+const RANK: Record<string, number> = { kritisch: 0, hoch: 1, normal: 2 };
+/**
+ * Kommen mehrere Meldungen gleichzeitig (z. B. Blitzjagd + Abfrage + "dein Standort wurde geteilt"),
+ * gibt es nur eine Benachrichtigung: die wichtigste, die anderen Titel stehen im Text.
+ */
+function onePush(list: Notification[]): Notification[] {
+  if (list.length <= 1) return list;
+  const sorted = [...list].sort((a, b) => (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2));
+  const top = sorted[0];
+  const rest = sorted.slice(1).map((n) => n.title).filter((x, i, a) => x !== top.title && a.indexOf(x) === i);
+  return [{ ...top, body: [top.body, ...rest].filter(Boolean).join(' · ') }];
+}
 
 /** Farbe des Punkts im Meldungs-Verlauf, je nach Art. */
 function noteColor(n: Notification): string {
@@ -184,13 +197,13 @@ export default function PlayPage() {
     if (isNative) {
       const hidden = document.visibilityState !== 'visible';
       // Stille Meldungen nur, wenn sonst nichts klingelt (damit das Handy im Hintergrund trotzdem alarmiert).
-      const send = list.filter((n) => pushFor(roleRef.current, n.kind));
+      const send = onePush(list.filter((n) => pushFor(roleRef.current, n.kind)));
       if (hidden) for (const n of send) void nativeNotify(n.id, n.title, n.body, `/spiel/${idRef.current}/live${n.kind === 'chat' ? '?tab=chat' : ''}`);
     }
     // Web-App im Hintergrund: Systembenachrichtigung über den Service Worker (solange die App offen ist).
     else if (document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       void navigator.serviceWorker?.getRegistration().then((reg) => {
-        for (const n of list.filter((x) => pushFor(roleRef.current, x.kind))) {
+        for (const n of onePush(list.filter((x) => pushFor(roleRef.current, x.kind)))) {
           const kind = alarmKindOf([n.kind]);
           const opts = { body: n.body, tag: `hm-${n.id}`, icon: `${import.meta.env.BASE_URL}icon.svg`, requireInteraction: n.priority === 'kritisch' || !!kind, vibrate: kind ? VIBRATION[kind] : undefined };
           if (reg) void reg.showNotification(n.title, opts);
@@ -325,7 +338,7 @@ export default function PlayPage() {
         const isLast = nr === pings.length;
         const blitz = p.source === 'speedhunt';
         const age = fadeNow - new Date(p.at).getTime();
-        const label = `${t('Ping {0}', { 0: `${tag}${nr}` })} · ${nameOf(s, pid)} · ${SOURCE_LABELS[p.source] ?? p.source}${p.n ? ` ${p.n}` : ''} · ${clock(p.at)}${p.stale_seconds ? t(' ({0} min alt)', { 0: Math.round(p.stale_seconds / 60) }) : ''}${p.is_fake ? t(' · FAKE') : ''}`;
+        const label = `${t('Ping {0}', { 0: `${tag}${nr}` })} · ${SOURCE_LABELS[p.source] ?? p.source}${p.n ? ` ${p.n}` : ''} · ${clock(p.at)}${p.stale_seconds ? t(' ({0} min alt)', { 0: Math.round(p.stale_seconds / 60) }) : ''}${p.is_fake ? t(' · FAKE') : ''}`;
         list.push({
           id: p.id, lat: p.lat!, lng: p.lng!, color: colorFor(s, pid), label, kind: 'ping', accuracy: p.accuracy_m,
           opacity: isLast ? 1 : Math.max(0.45, 1 - age / Math.max(fade, 1)), text: `${tag}${nr}`,
@@ -339,14 +352,14 @@ export default function PlayPage() {
       list.push({
         // Eigener Punkt: direkt vom GPS des Handys, nicht erst über den Server.
         id: `pos${x.participant_id}`, lat: isMe && pos ? pos.lat : x.lat, lng: isMe && pos ? pos.lng : x.lng, accuracy: x.accuracy_m,
-        color: isMe ? ME_COLOR : colorFor(s, x.participant_id), kind: isMe ? 'me' : pp?.role === 'spieler' ? 'player' : 'hunter',
+        color: colorFor(s, x.participant_id), kind: isMe ? 'me' : pp?.role === 'spieler' ? 'player' : 'hunter',
         label: `${isMe ? t('Du') : spectator && pp?.tag ? `${pp.tag} · ${pp.name}` : pp?.tag ?? pp?.name ?? '?'}${x.live && !isMe && !spectator ? t(' (LIVE)') : ''}${spectator ? ` · ${speedText(x.speed_mps)}` : ''} · ${clock(x.at)}`,
         pulse: x.live && tf && !isMe, text: pp?.tag ?? undefined, heading: !isMe && spectator && x.heading != null ? x.heading : isMe ? heading ?? undefined : undefined,
       });
     }
     // Eigene Live-Position (schneller als der Server-Stand)
     if (pos && !s.positions.some((x) => x.participant_id === s.me.id)) {
-      list.push({ id: 'me', lat: pos.lat, lng: pos.lng, color: ME_COLOR, heading: heading ?? undefined, kind: 'me', label: t('Du'), accuracy: tracker.last?.acc, text: s.participants.find((q) => q.id === s.me.id)?.tag ?? undefined });
+      list.push({ id: 'me', lat: pos.lat, lng: pos.lng, color: ownColor(s), heading: heading ?? undefined, kind: 'me', label: t('Du'), accuracy: tracker.last?.acc, text: s.participants.find((q) => q.id === s.me.id)?.tag ?? undefined });
     }
     for (const e of s.me.effects) {
       if (e.type === 'hunter_snapshot') {

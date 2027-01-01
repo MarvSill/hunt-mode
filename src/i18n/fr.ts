@@ -1511,4 +1511,5 @@ export const fr: Record<string, string> = {
   "Die App stellt alles passend zu euch ein": "L'app règle tout selon votre groupe",
   "Personen und Zeit wählst du gleich, den Rest stellt die App ein.": "Tu choisis ensuite les personnes et la durée, l'app règle le reste.",
   "Übernommen werden Personen, Zeit und Regeln. Du kannst alles in den nächsten Schritten ändern.": "Personnes, durée et règles sont reprises. Tu peux tout modifier aux étapes suivantes.",
+  "Noch 1 Blitzjagd im Spiel. Dieselbe Person geht nicht zweimal hintereinander.": "Encore 1 chasse éclair dans la partie. La même personne ne peut pas être chassée deux fois de suite.",
 };

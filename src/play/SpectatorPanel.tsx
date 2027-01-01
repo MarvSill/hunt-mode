@@ -33,7 +33,7 @@ export default function SpectatorPanel({ s, now }: { s: GameState; now: number }
       <div key={p.id} className="lrow" style={{ alignItems: 'flex-start' }}>
         <TagAvatar tag={p.tag ?? '?'} color={colorFor(s, p.id)} size={38} />
         <div className="spacer" style={{ minWidth: 0 }}>
-          <div><strong>{p.name}</strong> · <strong>{speedText(x?.speed_mps)}</strong></div>
+          <div><strong>{p.tag ?? p.name}</strong> · <strong>{speedText(x?.speed_mps)}</strong></div>
           <div className="muted small">{ageText(x?.at, now)}{p.battery != null ? ` · 🔋 ${Math.round(p.battery)} %` : ''}</div>
           {p.role === 'spieler' && (
             <div className="muted small" style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>

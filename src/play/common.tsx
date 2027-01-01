@@ -9,9 +9,11 @@ export interface PanelProps {
   pos: { lat: number; lng: number } | null;
 }
 
+/** Im Spiel nur Buchstaben (A, B …, H1 …), nie Namen. */
 export function nameOf(s: GameState, id: string | null | undefined) {
   if (!id) return t('Unbekannt');
-  return s.participants.find((p) => p.id === id)?.name ?? t('Unbekannt');
+  const p = s.participants.find((x) => x.id === id);
+  return p?.tag ?? p?.name ?? t('Unbekannt');
 }
 
 /** Zeichen einer Person (Spieler "A", Hunter "H1"), falls schon vergeben. */
