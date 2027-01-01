@@ -1081,3 +1081,7 @@ body:has(.play-full) { overflow: hidden; overscroll-behavior: none; }
 .map-fullscreen .map-overlay-bl:has(.replay-ctl) { left: 0; right: 0; bottom: 0; max-width: none; align-items: stretch; }
 .replay-ctl.on-map { width: 100%; border-radius: 18px 18px 0 0; border-width: 1px 0 0; background: #0d1117; gap: 6px;
   padding: 10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+/* SOS füllt den Rest der ersten Zeile (keine Lücke). Zentrieren und Norden ohne dunkles Kästchen, nur das Zeichen mit Schatten. */
+.hud-line1 .sos { flex: 1 1 auto; min-width: 64px; }
+.map-fill .hud-ctl button.map-chip { background: transparent; border: none; box-shadow: none; color: #fff; font-size: 24px; font-weight: 900;
+  text-shadow: 0 0 3px #000, 0 0 6px rgba(0,0,0,.8), 0 1px 2px #000; }

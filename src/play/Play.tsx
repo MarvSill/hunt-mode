@@ -590,7 +590,6 @@ export default function PlayPage() {
                       style={myTag ? { color: meColor, borderColor: meColor } : undefined}>{myTag ?? <Icon name="eye" size={17} />}</span>
                     <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
                     {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
-                    <span className="spacer" />
                     {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
                   </div>
                   <div className="hud-row hud-line2">
