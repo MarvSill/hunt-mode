@@ -344,3 +344,6 @@ Abweichungen von der Spezifikation und Annahmen, wo sie nichts festlegt.
 - 2027-01-01 Gefangene (und wer aufgegeben hat) sehen das Spiel bis zum Ende wie Zuschauer (alle live), ihre Rolle bleibt Spieler (für Ergebnis und Statistik). SOS bleibt für sie möglich.
 - 2027-01-01 Ping pünktlich: genau zur Ping-Zeit schickt das Spieler-Handy sofort seinen Standort und stösst die Engine an, alle Apps schauen die nächsten 12 s öfter nach. Die Engine läuft nie doppelt (wer sie gerade nicht bekommt, überspringt sie) – vorher warteten die Handys aufeinander (statement timeout).
 - 2027-01-01 Rückblick: keine Plus/Minus-Knöpfe mehr auf Karten (zoomen mit zwei Fingern), im Vollbild liegt die Abspiel-Steuerung unten über die ganze Breite.
+- 2027-01-01 Karte vor dem Start: Mitspieler (nicht Host) sehen in der Lobby einen eigenen Knopf „Karte“ neben „So läuft das Spiel“; dort nur die Karte, ohne Einstellungen. Ändern kann sie nur der Host.
+- 2027-01-01 Spielende: Der Hinweis „Fluchtpunkt bekannt, aber noch zu“ auf der Karte fällt weg (steht schon oben). Bei langer Fluchtpunkt-Zeit rutscht „Ping in“ in die 2. Zeile. Zentrieren und Norden sind dunkle Quadrate mit runden Ecken wie SOS.
+- 2027-01-01 Hunter und Zuschauer blenden unter „Anzeige“ einzelne Spieler aus und ein (auch „Gefangene ausblenden“ und „Nur einen Spieler“), nur auf dem eigenen Handy.

@@ -29,6 +29,7 @@ import { gameConfigSchema, parseConfig, type GameConfig } from '../shared/config
 import { fitTimes, huntMinutes, timeLimits } from '../shared/timeRules';
 import Loader from '../components/Loader';
 import { t, lazy } from '../i18n';
+import { useAuth } from '../lib/auth';
 
 interface Item { key: string; feature: MapFeature; layer: L.Layer }
 type Tool = 'Polygon' | 'Circle' | 'Marker' | 'Line';
@@ -133,7 +134,10 @@ export default function MapEditorPage() {
   itemsRef.current = items;
   const handleCreateRef = useRef<(layer: L.Layer) => void>(() => undefined);
 
-  const editable = !!game && ['entwurf', 'geplant', 'lobby'].includes(game.status);
+  const { session } = useAuth();
+  /** Nur der Host ändert die Karte; alle anderen sehen nur die Karte, ohne Einstellungen. */
+  const isHost = !!game && game.host_id === session?.user.id;
+  const editable = isHost && ['entwurf', 'geplant', 'lobby'].includes(game.status);
   const editableRef = useRef(editable);
   const justMoved = useRef(0);
   /** Spielfeld, das beim Zeichnen eines neuen weggenommen wurde (kommt bei „Abbrechen“ zurück). */
@@ -1026,7 +1030,7 @@ export default function MapEditorPage() {
           <p className="wiz-s">{t('Spielfeld in passender Grösse um dich, mit Vorschlägen für Gefahren.')}</p>
         </>
       )}
-      {!editable && <div className="notice">{t('Das Spiel läuft: die Karte ist gesperrt.')}</div>}
+      {isHost && !editable && <div className="notice">{t('Das Spiel läuft: die Karte ist gesperrt.')}</div>}
 
       {editable && (
         <div className="row" style={{ marginBottom: 8 }}>
@@ -1037,7 +1041,7 @@ export default function MapEditorPage() {
       )}
 
       <div className="map-wrap">
-        <div ref={el} className="map" style={{ height: '48dvh' }} />
+        <div ref={el} className="map" style={{ height: game && !isHost ? '72dvh' : '48dvh' }} />
         {sizeFlash != null && <div className="size-flash">{kmText(sizeFlash)}</div>}
         <div className="map-overlay-tl"><MapStylePicker /></div>
         {pending && (
@@ -1065,7 +1069,7 @@ export default function MapEditorPage() {
       {/* Nur Fehler zeigen: was gut geklappt hat, sieht man auf der Karte. */}
       {msg && !msg.ok && <div className="notice error" style={{ marginBottom: 12 }}>{msg.text}</div>}
 
-      {sel && (
+      {sel && isHost && (
         <ZoneProps sel={sel} editable={editable} phases={phases} unitLabel={unitLabel} update={update} remove={remove} close={() => setSelected(null)} />
       )}
 
