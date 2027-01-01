@@ -1512,4 +1512,10 @@ export const fr: Record<string, string> = {
   "Personen und Zeit wählst du gleich, den Rest stellt die App ein.": "Tu choisis ensuite les personnes et la durée, l'app règle le reste.",
   "Übernommen werden Personen, Zeit und Regeln. Du kannst alles in den nächsten Schritten ändern.": "Personnes, durée et règles sont reprises. Tu peux tout modifier aux étapes suivantes.",
   "Noch 1 Blitzjagd im Spiel. Dieselbe Person geht nicht zweimal hintereinander.": "Encore 1 chasse éclair dans la partie. La même personne ne peut pas être chassée deux fois de suite.",
+  "Beim Spieler erscheint sofort die Frage, egal wie weit ihr auseinander seid. Bestätigt er, ist er gefangen. Lehnt er ab, kannst du innerhalb von 20 s noch einmal melden: sagt er wieder Nein, entscheidet der GPS-Abstand (höchstens 8 m).": "La question apparaît tout de suite chez le joueur, peu importe la distance. S'il confirme, il est attrapé. S'il refuse, tu peux signaler encore une fois dans les 20 s : s'il dit encore non, la distance GPS décide (8 m au maximum).",
+  "Fang wird geprüft …": "Vérification de la capture …",
+  "Der GPS-Abstand zwischen dir und dem Hunter entscheidet.": "La distance GPS entre toi et le hunter décide.",
+  "Wurdest du doch gefangen?": "As-tu quand même été attrapé ?",
+  "{0} meldet den Fang noch einmal.": "{0} signale la capture encore une fois.",
+  "Sagst du wieder Nein, entscheidet der GPS-Abstand (höchstens 8 m).": "Si tu dis encore non, la distance GPS décide (8 m au maximum).",
 };

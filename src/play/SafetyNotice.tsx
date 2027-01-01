@@ -44,8 +44,8 @@ export default function SafetyNotice({ s, act, withLocation = false, onLocationO
     const fullText = [t('Bevor es losgeht'), intro, ...rules.map((r) => `- ${r}`), ...(showLoc ? [t('Standort im Spiel'), locIntro, ...loc.map((r) => `- ${r}`)] : []), `[x] ${check}`].join('\n');
     // Über allem (auch über den Karten-Knöpfen und der unteren Leiste), damit "Verstanden" immer erreichbar ist.
     return createPortal(
-      <div className="overlay" role="dialog" aria-modal="true" aria-label={t('Bevor es losgeht')}>
-        <div className="card stack" style={{ maxWidth: 460, width: '100%', background: 'var(--surface)', maxHeight: '90dvh', overflowY: 'auto' }}>
+      <div className="overlay safety-overlay" role="dialog" aria-modal="true" aria-label={t('Bevor es losgeht')}>
+        <div className="card stack" style={{ maxWidth: 460, width: '100%', background: 'var(--surface)', maxHeight: '100%', overflowY: 'auto' }}>
           <strong style={{ fontSize: 20 }}>⚠️ {t('Bevor es losgeht')}</strong>
           <span>{intro}</span>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{rules.map((r) => <li key={r}>{r}</li>)}</ul>

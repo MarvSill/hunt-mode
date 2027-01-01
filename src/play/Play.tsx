@@ -83,20 +83,30 @@ function silentFor(role: string | undefined, kind: string) {
 }
 
 /**
- * Weniger ist mehr: alle Meldungen stehen im Verlauf (Einstellungen → Meldungen). Als Hinweis in der App erscheint nur,
- * was man sonst nicht sieht (Notfall, neue Chat-Nachricht ausserhalb des Chats). Als Handy-Benachrichtigung (App im
- * Hintergrund) nur, was man sofort wissen muss. Spielende, neue Joker, Zonen usw. sieht man in der App ohnehin.
+ * Alle Meldungen stehen im Verlauf (Einstellungen → Meldungen). Ist die App offen, erscheinen sie als Hinweis oben in der App
+ * (ausser was man auf der Karte ohnehin sieht, siehe NOT_AS_TOAST). Ist die App im Hintergrund, kommen sie als Benachrichtigung
+ * des Handys (PUSH_KINDS je Rolle). Gleichzeitige Meldungen werden zu einer zusammengefasst.
  */
-const TOAST_KINDS = new Set(['emergency', 'emergency_end', 'chat']);
+/**
+ * In der App (als Hinweis oben): alle Meldungen ausser dem, was man direkt auf der Karte oder am Bildschirm sieht
+ * (Zone wird kleiner, Pause/Weiter, Warten auf den Sicherheitshinweis, Fang-Frage und Spielende haben eigene Fenster).
+ */
+const NOT_AS_TOAST = new Set(['zone_active', 'zone_announce', 'zone_added', 'day_reset', 'safety_wait', 'catch_decide', 'catch_confirm', 'game_end', 'pause', 'resume', 'ping']);
+const toastFor = (kind: string) => !NOT_AS_TOAST.has(kind);
 const PUSH_KINDS: Record<string, Set<string>> = {
   // Spieler: bei jedem Ping und jeder Blitzjagd klingelt das Handy (Regel), dazu Fang bestätigen, Spielfeld verlassen, Fluchtpunkt.
   spieler: new Set(['emergency', 'emergency_end', 'chat', 'catch_decide', 'ping', 'ping_self', 'speedhunt_start', 'speedhunt_query', 'speedhunt_self',
-    'speedhunt_target', 'outside', 'outside_warning', 'danger_warning', 'danger_live', 'exit_reveal', 'exit_open', 'hunt_begin', 'pause', 'resume']),
-  hunter: new Set(['emergency', 'emergency_end', 'chat', 'ping', 'hunt_begin', 'catch_rejected', 'pause', 'resume']),
+    'speedhunt_target', 'outside', 'outside_warning', 'danger_warning', 'danger_live', 'exit_reveal', 'exit_open', 'hunt_begin', 'pause', 'resume', 'catch_gps', 'catch_confirm']),
+  hunter: new Set(['emergency', 'emergency_end', 'chat', 'ping', 'hunt_begin', 'catch_rejected', 'catch_gps', 'pause', 'resume', 'ping_regeneration', 'ping_missing',
+    'catch', 'give_up', 'exit_reached', 'exit_reveal', 'outside', 'danger_live', 'joker', 'time_up']),
   zuschauer: new Set(['emergency', 'emergency_end']),
 };
 const pushFor = (role: string | undefined, kind: string) => !!PUSH_KINDS[role ?? 'zuschauer']?.has(kind);
 const RANK: Record<string, number> = { kritisch: 0, hoch: 1, normal: 2 };
+/** Wie lange ein Hinweis sichtbar bleibt: je nach Länge 3–8 s (Notfall länger), dann verschwindet er von selbst. */
+const readMs = (text: string, critical = false) => Math.min(critical ? 12000 : 8000, 3000 + text.length * 50) + (critical ? 3000 : 0);
+/** Chat-Meldungen an mich (ohne meine eigenen Nachrichten): für den Punkt am Chat-Reiter. */
+const chatNotes = (s: GameState) => s.notifications.filter((n) => n.kind === 'chat' && n.payload?.from !== s.me.id);
 /**
  * Kommen mehrere Meldungen gleichzeitig (z. B. Blitzjagd + Abfrage + "dein Standort wurde geteilt"),
  * gibt es nur eine Benachrichtigung: die wichtigste, die anderen Titel stehen im Text.
@@ -158,6 +168,8 @@ export default function PlayPage() {
   const [seenChats, setSeenChats] = useState<number | null>(null);
 
   const roleRef = useRef<string | undefined>(undefined);
+
+  const meRef = useRef<string | undefined>(undefined);
   const tabRef = useRef<string>(tab);
   tabRef.current = tab;
   const lastAlarm = useRef(0);
@@ -173,8 +185,11 @@ export default function PlayPage() {
     };
   }, []);
 
-  const onNew = useCallback((list: Notification[]) => {
-    const shown = list.filter((n) => TOAST_KINDS.has(n.kind) && !(n.kind === 'chat' && tabRef.current === 'chat'));
+  const onNew = useCallback((incoming: Notification[]) => {
+    // Eigene Chat-Nachricht ist keine Meldung.
+    const list = incoming.filter((n) => !(n.kind === 'chat' && n.payload?.from && n.payload.from === meRef.current));
+    // Mehrere gleichzeitig (z. B. Blitzjagd + Abfrage): ein Hinweis mit allen Titeln.
+    const shown = onePush(list.filter((n) => toastFor(n.kind) && !(n.kind === 'chat' && tabRef.current === 'chat')));
     if (shown.length) setToasts((t) => [...[...shown].reverse(), ...t].slice(0, 4));
     const crit = shown.some((n) => n.priority === 'kritisch');
     const high = shown.some((n) => n.priority !== 'normal');
@@ -211,13 +226,17 @@ export default function PlayPage() {
         }
       });
     }
-    for (const n of shown) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), n.priority === 'kritisch' ? 8000 : 4000);
+    for (const n of shown) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), readMs(n.title + ' ' + (n.body ?? ''), n.priority === 'kritisch'));
   }, []);
 
   const { state: s, error, reload, offsetMs } = useGameState(id, onNew);
   const now = useNow(offsetMs);
-  const role = s?.me.role;
+  // Gefangene (und wer aufgegeben hat) schauen bis zum Spielende wie Zuschauer zu (der Server schickt ihnen die Zuschauer-Ansicht).
+  const watching = !!s && s.me.role === 'spieler' && ['gefangen', 'aufgegeben', 'disqualifiziert'].includes(s.me.state)
+    && !['beendet', 'archiviert'].includes(s.game.status);
+  const role = watching ? 'zuschauer' : s?.me.role;
   roleRef.current = role;
+  meRef.current = s?.me.id;
   // Handy-App: vor der ersten Standort-Abfrage ein deutlicher Hinweis, wofür der Standort (auch im Hintergrund) gebraucht wird (Pflicht bei Google Play).
   const [bgOk, setBgOk] = useState(() => !isNative || (() => { try { return localStorage.getItem('hm-bg-consent') === '1'; } catch { return true; } })());
   const wantsTracking = !!s && role !== 'zuschauer' && !['beendet', 'archiviert'].includes(s.game.status)
@@ -275,10 +294,38 @@ export default function PlayPage() {
     if (s?.me.location_requested) setKick((k) => k + 1);
   }, [s?.me.location_requested]);
 
+  // Ping pünktlich: genau wenn ein Ping fällig ist, schickt der Spieler sofort seinen Standort (auch wenn der letzte erst
+  // 1 s alt ist), stösst die Engine an und alle schauen die nächsten Sekunden öfter nach. So kommt der Ping ohne Warten.
+  const dueAt = s ? (s.me.role === 'spieler' ? s.me.next_ping_at : s.next_silent_ping_at) : null;
+  const offsetRef = useRef(offsetMs);
+  offsetRef.current = offsetMs;
+  const dueDone = useRef<string | null>(null);
+  const paused = !!s?.game.paused;
+  useEffect(() => {
+    if (!dueAt || !id || paused || dueDone.current === dueAt) return;
+    const wait = new Date(dueAt).getTime() - (Date.now() + offsetRef.current);
+    if (wait < -20000 || wait > 6 * 3600 * 1000) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    timers.push(setTimeout(() => {
+      dueDone.current = dueAt;
+      if (roleRef.current === 'spieler') setKick((k) => k + 1);
+      void api.tick(id).then(() => reload(), () => reload());
+      for (const extra of [1500, 3000, 5000, 8000, 12000]) setTimeout(() => void reload(), extra);
+    }, Math.max(0, wait)));
+    return () => timers.forEach(clearTimeout);
+  }, [dueAt, id, reload, paused]);
+
   // Beim Öffnen zählen die schon vorhandenen Nachrichten als gelesen.
   useEffect(() => {
-    if (s && seenChats === null) setSeenChats(s.notifications.filter((n) => n.kind === 'chat').length);
+    if (s && seenChats === null) setSeenChats(chatNotes(s).length);
   }, [s, seenChats]);
+
+  // Rückmeldung einer Aktion (z. B. „GPS-Abstand zu gross“) verschwindet nach ein paar Sekunden von selbst.
+  useEffect(() => {
+    if (!msg) return;
+    const id = setTimeout(() => setMsg(null), readMs(msg.text, !msg.ok));
+    return () => clearTimeout(id);
+  }, [msg]);
 
   const busy = useRef(false);
   const [working, setWorking] = useState(false);
@@ -408,13 +455,13 @@ export default function PlayPage() {
     if (ended) navigate('/');
   };
   const roleLabel = role === 'spieler' ? t('Spieler') : role === 'zuschauer' ? t('Zuschauer') : t('Hunter');
-  const canSos = !ended && role !== 'zuschauer' && s.me.state !== 'notfall';
-  const chats = s.notifications.filter((n) => n.kind === 'chat').length;
+  const canSos = !ended && (role !== 'zuschauer' || watching) && s.me.state !== 'notfall';
+  const chats = chatNotes(s).length;
   const unseenChat = tab === 'chat' || seenChats === null ? 0 : chats - seenChats;
   function openTab(next: Tab) {
     setTab(next);
     setSubPage(null);
-    if (next === 'chat' && s) setSeenChats(s.notifications.filter((n) => n.kind === 'chat').length);
+    if (next === 'chat' && s) setSeenChats(chatNotes(s).length);
   }
 
   // Meldungen (Pause, GPS, Notfall …): im Spiel oben auf der Karte, sonst über dem Inhalt.
@@ -430,7 +477,8 @@ export default function PlayPage() {
           <strong>{t('Spiel unterbrochen.')}</strong> {g.pause_reason ?? t('Notfall')}{t('. Geht zum Standort auf der Karte und helft. Sobald der Notfall beendet ist, geht das Spiel weiter.')}
         </div>
       )}
-      {tracking && tracker.status !== 'ok' && (
+      {/* Nur was man selbst beheben muss. Kurze Aussetzer (warte auf GPS, Senden klappt gerade nicht, offline) holt die App von selbst nach. */}
+      {tracking && tracker.status === 'verweigert' && (
         <div className="notice error" style={{ marginBottom: 8 }}>
           {tracker.status === 'verweigert' && isNative ? (
             <>{t('Standort ist blockiert. Erlaube den Standort für Hunt Mode auf „Immer“, sonst kannst du nicht mitspielen.')} <button className="small" onClick={openAppSettings}>{t('Einstellungen öffnen')}</button></>
@@ -438,14 +486,9 @@ export default function PlayPage() {
             : tracker.status === 'warte' ? t('Warte auf GPS …') : t('GPS-Problem: {0}', { 0: tracker.error ?? '' })}
         </div>
       )}
-      {tracking && tracker.sendError && (
-        <div className="notice error" style={{ marginBottom: 8 }}>{t('Standort wird nicht gesendet: {0}', { 0: tracker.sendError })}</div>
-      )}
-      {tracker.queued > 3 && <div className="notice" style={{ marginBottom: 8 }}>{t('Offline:')} {tracker.queued} {t('Standorte warten auf Verbindung.')}</div>}
       {!ended && !isNative && notifPerm === 'default' && typeof Notification !== 'undefined' && (
         <button className="small block" style={{ marginBottom: 8 }} onClick={() => void Notification.requestPermission().then(setNotifPerm)}>{t('Benachrichtigungen erlauben')}</button>
       )}
-      {msg && <div className={`notice ${msg.ok ? 'success' : 'error'}`} style={{ marginBottom: 8 }} onClick={() => setMsg(null)}>{msg.text}</div>}
 
       {!ended && <SafetyNotice s={s} act={act} withLocation={wantsTracking && !bgOk} onLocationOk={() => { try { localStorage.setItem('hm-bg-consent', '1'); } catch { /* egal */ } setBgOk(true); }} />}
       {!ended && <DeviceAlert tracker={tracker} tracking={tracking} />}
@@ -494,14 +537,24 @@ export default function PlayPage() {
         </div>
       )}
 
+      {/* Hinweise kommen oben herein (über den Rand des Handys), fest und gut lesbar. Wegwischen nach oben oder zur Seite,
+          Chat antippen öffnet den Chat. Sie verschwinden nach ein paar Sekunden von selbst (Verlauf: Einstellungen → Meldungen). */}
       <div className="toasts">
-        {toasts.slice(0, 1).map((n) => (
-          <Swipe key={n.id} up className={`toast ${n.priority}`} role="status" onDismiss={() => setToasts((t) => t.filter((x) => x.id !== n.id))}>
-            <div onClick={() => setToasts((t) => t.filter((x) => x.id !== n.id))}>
-              {toasts.length > 1 && <span className="more">+{toasts.length - 1}</span>}
-              <strong>{n.title}</strong>{n.body && <div className="small">{n.body}</div>}
-            </div>
-          </Swipe>
+        {msg ? (
+          <div className="toast-wrap" key={'msg' + msg.text}>
+            <Swipe up className={`toast ${msg.ok ? 'ok' : 'kritisch'}`} role="alert" onDismiss={() => setMsg(null)}>
+              <div onClick={() => setMsg(null)}><strong>{msg.text}</strong></div>
+            </Swipe>
+          </div>
+        ) : toasts.slice(0, 1).map((n) => (
+          <div className="toast-wrap" key={n.id}>
+            <Swipe up className={`toast ${n.priority}`} role="status" onDismiss={() => setToasts((t) => t.filter((x) => x.id !== n.id))}>
+              <div onClick={() => { setToasts((t) => t.filter((x) => x.id !== n.id)); if (n.kind === 'chat') openTab('chat'); }}>
+                {toasts.length > 1 && <span className="more">+{toasts.length - 1}</span>}
+                <strong>{n.title}</strong>{n.body && <div className="small">{n.body}</div>}
+              </div>
+            </Swipe>
+          </div>
         ))}
       </div>
 
@@ -527,43 +580,43 @@ export default function PlayPage() {
               const blitzEnd = blitzNow.map((x) => x.deadline_at).filter((x): x is string => !!x).sort().pop();
               const playerActive = role === 'spieler' && ['aktiv', 'ausserhalb'].includes(s.me.state);
               const myPending = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'wartet_auf_bestaetigung') : [];
-              const myRejected = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'abgelehnt' && now - new Date(c.at).getTime() < 10 * 60000) : [];
+              const myRejected = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'abgelehnt' && now - new Date(c.at).getTime() < 60000) : [];
               const meColor = colorFor(s, s.me.id);
               const hud = (ctl: { fit: () => void; north: () => void }) => (
                 <div className="hud">
-                  <div className="hud-row">
+                  {/* Oben höchstens 2 Zeilen: 1. wer man ist, Ende, Ping, SOS · 2. alles Weitere (Kleiner in, Joker …), rechts Zentrieren und Norden. */}
+                  <div className="hud-row hud-line1">
                     <span className="hud-me" data-guide="me" title={roleLabel} aria-label={roleLabel}
                       style={myTag ? { color: meColor, borderColor: meColor } : undefined}>{myTag ?? <Icon name="eye" size={17} />}</span>
-                    <div className="hud-chips">
-                      <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
-                      {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
-                    </div>
-                    <div className="hud-right">
-                      {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
-                      <div className="hud-ctl">
-                        <button type="button" className="map-chip" aria-label={t('Auf das Spielfeld zoomen')} onClick={ctl.fit}>⌖</button>
-                        <button type="button" className="map-chip" aria-label={t('Nach Norden drehen')} onClick={ctl.north}>N</button>
-                      </div>
-                    </div>
+                    <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
+                    {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
+                    <span className="spacer" />
+                    {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
                   </div>
-                  <div className="map-info">
-                    {role === 'spieler' && s.me.radar && (
-                      <span className={`map-chip${s.me.radar.near ? ' red pulse' : ' green'}`} role="status">
-                        <Icon name="radar" size={15} /> {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
-                        {' · '}{countdown(s.me.radar.ends_at, now)}
-                      </span>
-                    )}
-                    {role === 'spieler' && activeJokers(s).map((e) => (
-                      <span key={e.id} className="map-chip green" role="status"><Icon name={jokerIcon(e.type)} size={15} /> {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
-                    ))}
-                    {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
-                      <span className="map-chip yellow"><Icon name="shrink" size={15} /> {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
-                    )}
-                    {blitzNow.length > 0 && <span className="map-chip red pulse"><Icon name="bolt" size={15} /> {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
-                    {role === 'spieler' && s.me.state === 'ausserhalb' && <span className="map-chip red pulse">{t('Zurück ins Spielfeld!')}</span>}
-                    {role === 'spieler' && !playerActive && <span className="map-chip">{STATE_LABELS[s.me.state] ?? s.me.state}</span>}
-                    {myPending.map((c) => <span key={c.id} className="map-chip yellow"><Icon name="hand" size={15} /> {t('Warte auf {0}', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
-                    {myRejected.map((c) => <span key={c.id} className="map-chip red">{t('{0} hat den Fang abgelehnt.', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
+                  <div className="hud-row hud-line2">
+                    <div className="hud-chips">
+                      {role === 'spieler' && s.me.radar && (
+                        <span className={`map-chip${s.me.radar.near ? ' red pulse' : ' green'}`} role="status">
+                          <Icon name="radar" size={15} /> {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
+                          {' · '}{countdown(s.me.radar.ends_at, now)}
+                        </span>
+                      )}
+                      {role === 'spieler' && activeJokers(s).map((e) => (
+                        <span key={e.id} className="map-chip green" role="status"><Icon name={jokerIcon(e.type)} size={15} /> {ITEM_LABELS[e.type] ?? e.type} · {t('noch {0}', { 0: countdown(e.ends_at, now) })}</span>
+                      ))}
+                      {g.next_phase_at && live && !g.paused && new Date(g.next_phase_at).getTime() > now && (
+                        <span className="map-chip yellow"><Icon name="shrink" size={15} /> {t('Kleiner in {0}', { 0: countdown(g.next_phase_at, now) })}</span>
+                      )}
+                      {blitzNow.length > 0 && <span className="map-chip red pulse"><Icon name="bolt" size={15} /> {t('Blitzjagd läuft')}{blitzEnd && !g.paused ? ` · ${countdown(blitzEnd, now)}` : ''}{role === 'zuschauer' ? ` · ${blitzNow.map((x) => tagOf(s, x.target_id) ?? '?').join(', ')}` : ''}</span>}
+                      {role === 'spieler' && s.me.state === 'ausserhalb' && <span className="map-chip red pulse">{t('Zurück ins Spielfeld!')}</span>}
+                      {role === 'spieler' && !playerActive && <span className="map-chip">{STATE_LABELS[s.me.state] ?? s.me.state}</span>}
+                      {myPending.map((c) => <span key={c.id} className="map-chip yellow"><Icon name="hand" size={15} /> {t('Warte auf {0}', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
+                      {myRejected.map((c) => <span key={c.id} className="map-chip red">{t('{0} hat den Fang abgelehnt.', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
+                    </div>
+                    <div className="hud-ctl">
+                      <button type="button" className="map-chip" aria-label={t('Auf das Spielfeld zoomen')} onClick={ctl.fit}>⌖</button>
+                      <button type="button" className="map-chip" aria-label={t('Nach Norden drehen')} onClick={ctl.north}>N</button>
+                    </div>
                   </div>
                   <PlayerAlerts s={s} now={now} act={act} compact />
                   {banners}

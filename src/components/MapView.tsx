@@ -391,8 +391,7 @@ export default function MapView({ zones, markers, lines, onClick, fitKey, height
       maxPitch: 70,
       attributionControl: { compact: true },
     });
-    // Zoom-Knöpfe nur ausserhalb des Spiels (im Spiel zoomt man mit zwei Fingern).
-    if (!fill) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    // Keine Plus/Minus-Knöpfe: gezoomt wird mit zwei Fingern (am Computer mit dem Mausrad).
     buttons.current = new Buttons({
       toggleFull: fill ? undefined : () => { fullRef.current = !fullRef.current; setFull(fullRef.current); },
       fit: () => fit(true),
