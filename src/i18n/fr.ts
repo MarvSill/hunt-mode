@@ -1518,4 +1518,11 @@ export const fr: Record<string, string> = {
   "Wurdest du doch gefangen?": "As-tu quand même été attrapé ?",
   "{0} meldet den Fang noch einmal.": "{0} signale la capture encore une fois.",
   "Sagst du wieder Nein, entscheidet der GPS-Abstand (höchstens 8 m).": "Si tu dis encore non, la distance GPS décide (8 m au maximum).",
+  "Spieler auf der Karte": "Joueurs sur la carte",
+  "gefangen": "attrapé",
+  "Alle zeigen": "Tout afficher",
+  "Gefangene ausblenden": "Masquer les attrapés",
+  "Nur einen Spieler zeigen": "Afficher un seul joueur",
+  "Nur einen Spieler …": "Un seul joueur …",
+  "Nur {0}": "Seulement {0}",
 };

@@ -255,6 +255,14 @@ export default function PlayPage() {
     setOthersHiddenState(v);
     try { localStorage.setItem('hm-pings-andere', v ? 'aus' : 'an'); } catch { /* nur für diese Sitzung */ }
   };
+  // Hunter und Zuschauer: einzelne Spieler auf der Karte aus- und einblenden (z. B. Gefangene oder nur einen Spieler zeigen; nur auf diesem Gerät).
+  const [hiddenPlayers, setHiddenPlayersState] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(`hm-spieler-aus-${id}`) ?? '[]') as string[]); } catch { return new Set(); }
+  });
+  const setHiddenPlayers = (v: Set<string>) => {
+    setHiddenPlayersState(v);
+    try { localStorage.setItem(`hm-spieler-aus-${id}`, JSON.stringify([...v])); } catch { /* nur für diese Sitzung */ }
+  };
   const [blitzOpen, setBlitzOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'joker' | 'fangen' | 'anzeige'>(null);
   /** Einstellungen: eigene Seite für Meldungen, Ton und Regeln (statt Aufklappen). */
@@ -374,6 +382,7 @@ export default function PlayPage() {
     for (const p of [...s.pings].sort((a, b) => a.at.localeCompare(b.at))) {
       if (p.lat == null || p.lng == null) continue;
       if (role === 'spieler' && othersHidden && p.participant_id !== s.me.id) continue;
+      if (role !== 'spieler' && hiddenPlayers.has(p.participant_id)) continue;
       byPlayer.set(p.participant_id, [...(byPlayer.get(p.participant_id) ?? []), p]);
     }
     for (const [pid, pings] of byPlayer) {
@@ -396,6 +405,7 @@ export default function PlayPage() {
     for (const x of s.positions) {
       const isMe = x.participant_id === s.me.id;
       const pp = s.participants.find((q) => q.id === x.participant_id);
+      if (!isMe && role !== 'spieler' && hiddenPlayers.has(x.participant_id)) continue;
       list.push({
         // Eigener Punkt: direkt vom GPS des Handys, nicht erst über den Server.
         id: `pos${x.participant_id}`, lat: isMe && pos ? pos.lat : x.lat, lng: isMe && pos ? pos.lng : x.lng, accuracy: x.accuracy_m,
@@ -419,7 +429,7 @@ export default function PlayPage() {
       if (e.lat != null && e.lng != null) list.push({ id: `e${e.id}`, lat: e.lat, lng: e.lng, color: '#ff0000', kind: 'emergency', label: t('NOTFALL {0}', { 0: nameOf(s, e.participant_id) }), pulse: true });
     }
     return list;
-  }, [s, fadeNow, pos, role, tracker.last?.acc, pingCount, othersHidden, hasCompass, gpsDir]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, fadeNow, pos, role, tracker.last?.acc, pingCount, othersHidden, hiddenPlayers, hasCompass, gpsDir]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!s) {
     return (
@@ -582,6 +592,9 @@ export default function PlayPage() {
               const myPending = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'wartet_auf_bestaetigung') : [];
               const myRejected = role === 'hunter' ? s.catches.filter((c) => c.hunter_id === s.me.id && c.status === 'abgelehnt' && now - new Date(c.at).getTime() < 60000) : [];
               const meColor = colorFor(s, s.me.id);
+              // Fluchtpunkt-Zeit ist lang: dann steht „Ping in“ in der 2. Zeile (unter dem Buchstaben), damit nichts abgeschnitten wird.
+              const longHead = g.status === 'finale' || (g.config.exit.enabled && !!exitOpenAt && now >= exitOpenAt && !ended);
+              const pingChip = showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>;
               const hud = (ctl: { fit: () => void; north: () => void }) => (
                 <div className="hud">
                   {/* Oben höchstens 2 Zeilen: 1. wer man ist, Ende, Ping, SOS · 2. alles Weitere (Kleiner in, Joker …), rechts Zentrieren und Norden. */}
@@ -589,11 +602,12 @@ export default function PlayPage() {
                     <span className="hud-me" data-guide="me" title={roleLabel} aria-label={roleLabel}
                       style={myTag ? { color: meColor, borderColor: meColor } : undefined}>{myTag ?? <Icon name="eye" size={17} />}</span>
                     <span className={`map-chip timer${g.paused ? ' red' : ''}`}>{headline}</span>
-                    {showPing && <span data-guide="ping" className="map-chip timer" aria-live="off"><Icon name="clock" size={15} /> {t('Ping in {0}', { 0: countdown(next, now) })}</span>}
+                    {!longHead && pingChip}
                     {canSos && <button type="button" className="sos" data-guide="sos" aria-label={t('NOTFALL')} onClick={() => setSosAsk(true)}>{t('SOS')}</button>}
                   </div>
                   <div className="hud-row hud-line2">
                     <div className="hud-chips">
+                      {longHead && pingChip}
                       {role === 'spieler' && s.me.radar && (
                         <span className={`map-chip${s.me.radar.near ? ' red pulse' : ' green'}`} role="status">
                           <Icon name="radar" size={15} /> {s.me.radar.near ? t('Hunter näher als {0} m!', { 0: s.me.radar.distance_m }) : s.me.radar.near === false ? t('Kein Hunter näher als {0} m', { 0: s.me.radar.distance_m }) : t('Nähe-Radar')}
@@ -613,7 +627,7 @@ export default function PlayPage() {
                       {myRejected.map((c) => <span key={c.id} className="map-chip red">{t('{0} hat den Fang abgelehnt.', { 0: tagOf(s, c.runner_id) ?? '?' })}</span>)}
                     </div>
                     <div className="hud-ctl">
-                      <button type="button" className="map-chip" aria-label={t('Auf das Spielfeld zoomen')} onClick={ctl.fit}>⌖</button>
+                      <button type="button" className="map-chip" aria-label={t('Auf das Spielfeld zoomen')} onClick={ctl.fit}><Icon name="target" size={20} /></button>
                       <button type="button" className="map-chip" aria-label={t('Nach Norden drehen')} onClick={ctl.north}>N</button>
                     </div>
                   </div>
@@ -648,6 +662,10 @@ export default function PlayPage() {
                     const pp = s.pings.some((p) => p.lat != null);
                     const others = role === 'spieler' && s.pings.some((p) => p.participant_id !== s.me.id && p.lat != null);
                     const danger = zones.some((z) => z.properties.kind === 'sperrzone');
+                    // Hunter und Zuschauer: jeden Spieler einzeln ein- oder ausblenden.
+                    const runners = role !== 'spieler' ? s.participants.filter((q) => q.role === 'spieler' && q.tag).sort((a, b) => (a.tag ?? '').localeCompare(b.tag ?? '')) : [];
+                    const caught = (q: (typeof runners)[number]) => ['gefangen', 'aufgegeben', 'disqualifiziert', 'verloren'].includes(q.state);
+                    const onlyOne = runners.length > 1 ? runners.find((q) => !hiddenPlayers.has(q.id) && runners.every((o) => o.id === q.id || hiddenPlayers.has(o.id))) : undefined;
                     return (
                       <>
                         <strong style={{ fontSize: 21 }}>{t('Anzeige')}</strong>
@@ -676,6 +694,37 @@ export default function PlayPage() {
                             <span>{t('Andere Spieler')}</span>
                             <input type="checkbox" checked={!othersHidden} onChange={(e) => setOthersHidden(!e.target.checked)} />
                           </label>
+                        )}
+                        {runners.length > 0 && (
+                          <div className="stack" style={{ gap: 8 }}>
+                            <div className="view-row" style={{ paddingBottom: 0 }}>
+                              <span className="ri"><Icon name="users" size={19} /></span>
+                              <span className="spacer">{t('Spieler auf der Karte')}</span>
+                            </div>
+                            <div className="chips player-toggle">
+                              {runners.map((q) => {
+                                const on = !hiddenPlayers.has(q.id);
+                                return (
+                                  <button key={q.id} type="button" className={`chip${on ? ' on' : ''}`} aria-pressed={on}
+                                    style={on ? { borderColor: colorFor(s, q.id) } : undefined}
+                                    onClick={() => { const n = new Set(hiddenPlayers); if (on) n.add(q.id); else n.delete(q.id); setHiddenPlayers(n); }}>
+                                    <i className="dot" style={{ background: colorFor(s, q.id) }} />{q.tag}{caught(q) ? ` · ${t('gefangen')}` : ''}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                              <button type="button" className="small" disabled={hiddenPlayers.size === 0} onClick={() => setHiddenPlayers(new Set())}>{t('Alle zeigen')}</button>
+                              {runners.some(caught) && <button type="button" className="small" onClick={() => setHiddenPlayers(new Set([...hiddenPlayers, ...runners.filter(caught).map((q) => q.id)]))}>{t('Gefangene ausblenden')}</button>}
+                              {runners.length > 1 && (
+                                <select className="small" aria-label={t('Nur einen Spieler zeigen')} value={onlyOne?.id ?? ''} style={{ width: 'auto' }}
+                                  onChange={(e) => { const v = e.target.value; setHiddenPlayers(v ? new Set(runners.filter((q) => q.id !== v).map((q) => q.id)) : new Set()); }}>
+                                  <option value="">{t('Nur einen Spieler …')}</option>
+                                  {runners.map((q) => <option key={q.id} value={q.id}>{t('Nur {0}', { 0: q.tag ?? '' })}</option>)}
+                                </select>
+                              )}
+                            </div>
+                          </div>
                         )}
                         {danger && (
                           <label className="check view-row">

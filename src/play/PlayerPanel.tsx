@@ -48,7 +48,8 @@ export function PlayerAlerts({ s, now, act, compact = false }: Pick<PanelProps, 
         </div>
       )}
       {shOnMe && <div className="notice error pulse alert-blitz"><strong><Icon name="bolt" size={18} /> {t('BLITZJAGD läuft')}{t(' auf DICH')}!</strong></div>}
-      {exit && (
+      {/* Noch zu: steht schon oben in der Kopfzeile (Fluchtpunkt öffnet in …), darum auf der Karte kein eigener Hinweis. */}
+      {exit && (exit.open || !compact) && (
         <div className={`notice ${exit.open ? 'success' : ''} stack`} role="status">
           <strong><Icon name="exit" size={18} /> {exit.open ? t('Fluchtpunkt offen: jetzt hin!') : t('Fluchtpunkt bekannt, aber noch zu')} · {exit.open ? t('noch {0}', { 0: countdown(exit.endAt, now) }) : t('öffnet in {0}', { 0: countdown(new Date(exit.openAt).toISOString(), now) })}</strong>
           {!compact && <span className="small">{t('Öffnet um {0}. Wer bis {1} frei im Kreis ist, ist gerettet.', { 0: clock(new Date(exit.openAt).toISOString(), g.timezone), 1: clock(exit.endAt, g.timezone) })}</span>}

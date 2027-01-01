@@ -245,6 +245,8 @@ export default function GamePage() {
         </div>
       )}
 
+      {/* Regeln und Karte nebeneinander: die Karte kann jeder schon vor dem Start ansehen. */}
+      <div className="rules-row">
       <details className="acc">
         <summary>
           <span className="ico" aria-hidden="true">📖</span>
@@ -255,10 +257,13 @@ export default function GamePage() {
           <RulesSummary config={config} />
           <div className="row">
             <Link to={`/spiel/${game.id}/regeln`} className="button small">{isHost && inLobby ? t('Regeln ändern') : t('Alle Regeln')}</Link>
-            <Link to={`/spiel/${game.id}/karte`} className="button small">{t('Karte ansehen')}</Link>
           </div>
         </div>
       </details>
+      {!(isHost && hasField === false) && (
+        <Link to={`/spiel/${game.id}/karte`} className="button map-btn" aria-label={t('Karte')}><Icon name="map" size={22} />{t('Karte')}</Link>
+      )}
+      </div>
 
       {inLobby && <>
       <div className="section-title">{t('Dabei (')}{roster.length})</div>
