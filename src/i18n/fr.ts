@@ -1505,4 +1505,6 @@ export const fr: Record<string, string> = {
   "Vergangen ({0})": "Passés ({0})",
   "Noch kein Spiel beendet.": "Aucune partie terminée.",
   "Version {0}": "Version {0}",
+  "Sicherheitshinweis: wann du ihn in welchem Spiel bestätigt hast, mit Wortlaut, Rolle, Gerät und IP-Adresse. Nur für den Betreiber, als Nachweis falls etwas passiert. Bleibt auch nach dem Löschen eines Spiels oder Kontos erhalten und wird nach 10 Jahren gelöscht.": "Consigne de sécurité : quand tu l'as confirmée et pour quelle partie, avec le texte, le rôle, l'appareil et l'adresse IP. Uniquement pour l'exploitant, comme preuve en cas d'incident. Conservé même après la suppression d'une partie ou d'un compte, et supprimé après 10 ans.",
+  "Ausgenommen ist der Nachweis zum Sicherheitshinweis (siehe oben).": "Exception : la preuve de la consigne de sécurité (voir plus haut).",
 };
