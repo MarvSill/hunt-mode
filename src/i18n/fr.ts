@@ -1507,4 +1507,8 @@ export const fr: Record<string, string> = {
   "Version {0}": "Version {0}",
   "Sicherheitshinweis: wann du ihn in welchem Spiel bestätigt hast, mit Wortlaut, Rolle, Gerät und IP-Adresse. Nur für den Betreiber, als Nachweis falls etwas passiert. Bleibt auch nach dem Löschen eines Spiels oder Kontos erhalten und wird nach 10 Jahren gelöscht.": "Consigne de sécurité : quand tu l'as confirmée et pour quelle partie, avec le texte, le rôle, l'appareil et l'adresse IP. Uniquement pour l'exploitant, comme preuve en cas d'incident. Conservé même après la suppression d'une partie ou d'un compte, et supprimé après 10 ans.",
   "Ausgenommen ist der Nachweis zum Sicherheitshinweis (siehe oben).": "Exception : la preuve de la consigne de sécurité (voir plus haut).",
+  "Neu": "Nouveau",
+  "Die App stellt alles passend zu euch ein": "L'app règle tout selon votre groupe",
+  "Personen und Zeit wählst du gleich, den Rest stellt die App ein.": "Tu choisis ensuite les personnes et la durée, l'app règle le reste.",
+  "Übernommen werden Personen, Zeit und Regeln. Du kannst alles in den nächsten Schritten ändern.": "Personnes, durée et règles sont reprises. Tu peux tout modifier aux étapes suivantes.",
 };

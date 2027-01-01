@@ -18,6 +18,22 @@ import { fitTimes } from '../shared/timeRules';
 import { t } from '../i18n';
 import { recBlitzCount, recDuration, recommendations, recSplit } from '../shared/recommend';
 
+interface PastGame { id: string; name: string; preset_id: string | null; config_json: unknown; group_id: string | null; start_at: string | null; created_at: string }
+
+/** Eine Zeile zum Auswählen (genau eine ist gewählt). */
+function Choice({ on, icon, title, sub, onPick, onDelete }: { on: boolean; icon: string; title: string; sub: string; onPick: () => void; onDelete?: () => void }) {
+  return (
+    <div className={`wiz-opt${on ? ' on' : ''}`} role="radio" aria-checked={on} tabIndex={0} onClick={onPick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } }}>
+      <span className="wiz-ic" aria-hidden="true">{icon}</span>
+      <span className="spacer"><span className="t">{title}</span><span className="s">{sub}</span></span>
+      {onDelete && (
+        <button type="button" className="row-act del" aria-label={t('Variante löschen')} onClick={(e) => { e.stopPropagation(); onDelete(); }}><Icon name="trash" size={17} /></button>
+      )}
+      <span className={`wiz-rad${on ? ' on' : ''}`} />
+    </div>
+  );
+}
+
 /** Kurze Spiele zuerst: die meisten Gruppen fangen klein an. */
 const ORDER = ['schnell_90min', 'stadtabend_3h', 'wochenende_24h'];
 /** Schnellwahl der Spielzeit; jede andere Zeit mit − / +. */
@@ -68,6 +84,9 @@ export default function NewGamePage() {
   const [groupId, setGroupId] = useState('');
   const [templates, setTemplates] = useState<Template[]>([]);
   const [origin, setOrigin] = useState<string | null>(null);
+  /** Woher die Einstellungen kommen: neu, ein früheres Spiel (g:id) oder eine Variante (v:id). */
+  const [source, setSource] = useState<string>(fromGame ? `g:${fromGame}` : 'neu');
+  const [pastGames, setPastGames] = useState<PastGame[]>([]);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   /** "Nochmal spielen": auch die Karte des früheren Spiels übernehmen. */
   const [copyMap, setCopyMap] = useState(params.get('karte') !== '0');
@@ -85,12 +104,18 @@ export default function NewGamePage() {
   useEffect(() => {
     const uid = session?.user.id;
     if (!uid) return;
-    let q = db().from('games').select('id,name,preset_id,config_json,group_id,start_at');
+    // Frühere Spiele zur Auswahl (eigene, neueste zuerst).
+    if (!editGame) {
+      void db().from('games').select('id,name,preset_id,config_json,group_id,start_at,created_at').eq('host_id', uid)
+        .order('created_at', { ascending: false }).limit(6)
+        .then(({ data }) => setPastGames((l) => [...l.filter((x) => x.id === fromGame), ...((data ?? []) as PastGame[]).filter((g) => g.id !== fromGame)]));
+    }
     const one = editGame ?? fromGame;
-    q = one ? q.eq('id', one) : q.eq('host_id', uid).order('created_at', { ascending: false }).limit(1);
-    void q.then(({ data }) => {
-      const g = (data ?? [])[0] as { id: string; name: string; preset_id: string | null; config_json: unknown; group_id: string | null; start_at: string | null } | undefined;
+    if (!one) return;
+    void db().from('games').select('id,name,preset_id,config_json,group_id,start_at,created_at').eq('id', one).then(({ data }) => {
+      const g = (data ?? [])[0] as PastGame | undefined;
       if (!g || touched.current) return;
+      if (fromGame) setPastGames((l) => [g, ...l.filter((x) => x.id !== g.id)]);
       const cfg = parseConfig(g.config_json);
       cfg.game.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || cfg.game.timezone;
       if (editGame) {
@@ -123,7 +148,33 @@ export default function NewGamePage() {
     setPresetId('eigenes');
     setBaseline(c);
     setConfig(c);
+    setOrigin(tp.name);
+    setSource(`v:${tp.id}`);
+  }
+
+  /** Einstellungen eines früheren Spiels übernehmen (Personen, Zeit, Regeln). */
+  function pickGame(g: PastGame) {
+    touched.current = true;
+    const c = parseConfig(g.config_json);
+    c.game.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || c.game.timezone;
+    setPresetId(g.preset_id && g.preset_id !== 'eigenes' && ORDER.includes(g.preset_id) ? g.preset_id : 'eigenes');
+    setBaseline(c);
+    setConfig(c);
+    setOrigin(g.name);
+    if (g.id !== fromGame) { setCopyMap(true); setSamePeople(false); }
+    setSource(`g:${g.id}`);
+  }
+
+  /** Neu: Standard, Zeit und Regeln stellt die App passend zu den Personen ein. */
+  function pickNew() {
+    touched.current = true;
+    timeTouched.current = false;
+    const c = presetConfig('stadtabend_3h');
+    setPresetId('stadtabend_3h');
+    setBaseline(c);
+    setConfig(c);
     setOrigin(null);
+    setSource('neu');
   }
 
   async function storeTemplate() {
@@ -152,7 +203,15 @@ export default function NewGamePage() {
    */
   function setDuration(min: number) {
     touched.current = true;
-    setOrigin(null);
+    if (origin) {
+      // Übernommene Regeln behalten, nur die Zeit ändern.
+      const next = structuredClone(config);
+      next.game.duration_minutes = min;
+      next.game.day_length_minutes = Math.min(1440, min);
+      setPresetId('eigenes');
+      setConfig(fitTimes(next).config);
+      return;
+    }
     const best = ORDER.reduce((b, id) => {
       const d = (x: string) => Math.abs(Math.log(presetConfig(x).game.duration_minutes / min));
       return d(id) < d(b) ? id : b;
@@ -192,6 +251,9 @@ export default function NewGamePage() {
     }
   }
 
+  const srcGame = source.startsWith('g:') ? source.slice(2) : null;
+  const srcName = srcGame ? pastGames.find((g) => g.id === srcGame)?.name ?? origin ?? '' : '';
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -217,11 +279,11 @@ export default function NewGamePage() {
         const { error: gErr } = await db().rpc('set_game_group', { p_game_id: game.id, p_group_id: groupId });
         if (gErr) throw gErr;
       }
-      if (fromGame && copyMap) {
-        const { error: mErr } = await db().rpc('copy_map', { p_from: fromGame, p_to: game.id });
+      if (srcGame && copyMap) {
+        const { error: mErr } = await db().rpc('copy_map', { p_from: srcGame, p_to: game.id });
         if (mErr) throw mErr;
       }
-      if (fromGame && samePeople) await replayWithPeople(fromGame, game.id);
+      if (srcGame && samePeople) await replayWithPeople(srcGame, game.id);
       // Schritt 4: zuerst die Karte, erst danach gibt es den Code zum Einladen.
       navigate(`/spiel/${game.id}/karte?neu=1`, { replace: true });
     } catch (err) {
@@ -234,7 +296,7 @@ export default function NewGamePage() {
   const errors = result.issues.filter((i) => i.level === 'error').length;
   const c = result.config;
   const go = (n: number) => {
-    if (n === 3 && step === 2 && !timeTouched.current && !origin) setDuration(recDuration(config.roles.players_max));
+    if (n === 3 && step === 2 && !timeTouched.current && source === 'neu') setDuration(recDuration(config.roles.players_max));
     setStep(n);
     window.scrollTo(0, 0);
   };
@@ -267,44 +329,49 @@ export default function NewGamePage() {
             <label className="field">
               <input className="wiz-input" required autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('z. B. Zürich Altstadt')} aria-label={t('Name des Spiels')} />
             </label>
-            {(templates.length > 0 || origin) && (
+            {(templates.length > 0 || pastGames.length > 0) && (
               <>
-                <div className="section-title" style={{ marginTop: 18 }}>{t('Oder wie gespeichert')}</div>
+                <div className="section-title" style={{ marginTop: 18 }}>{t('Einstellungen')}</div>
                 <div className="wiz-opts">
-                  {origin && (
-                    <div className="wiz-opt on">
-                      <span className="wiz-ic" aria-hidden="true">🔁</span>
-                      <span className="spacer"><span className="t">{t('Wie „{0}“', { 0: origin })}</span><span className="s">{formatMinutes(c.game.duration_minutes)} · {t('{0} Personen', { 0: c.roles.players_max + c.roles.hunters_max })}</span></span>
-                      <span className="wiz-rad on" />
-                    </div>
-                  )}
-              {templates.map((tp) => {
-                const tc = parseConfig(tp.config_json);
-                return (
-                  <div key={tp.id} className="wiz-opt" role="button" tabIndex={0} onClick={() => pickTemplate(tp)} onKeyDown={(e) => { if (e.key === 'Enter') pickTemplate(tp); }}>
-                    <span className="wiz-ic" aria-hidden="true">⭐</span>
-                    <span className="spacer"><span className="t">{tp.name}</span><span className="s">{formatMinutes(tc.game.duration_minutes)} · {t('{0} Personen', { 0: tc.roles.players_max + tc.roles.hunters_max })} · {t('deine Variante')}</span></span>
-                    <button type="button" className="row-act del" aria-label={t('Variante löschen')}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!window.confirm(t('Variante „{0}“ löschen?', { 0: tp.name }))) return;
-                        void deleteTemplate(tp.id).then(() => setTemplates((l) => l.filter((x) => x.id !== tp.id)), (er) => setSaveMsg(errorText(er)));
-                      }}><Icon name="trash" size={17} /></button>
-                  </div>
-                );
-              })}
+                  <Choice on={source === 'neu'} icon="✨" title={t('Neu')} sub={t('Die App stellt alles passend zu euch ein')} onPick={pickNew} />
+                  {pastGames.map((g) => {
+                    const gc = parseConfig(g.config_json);
+                    return (
+                      <Choice key={g.id} on={source === `g:${g.id}`} icon="🔁" title={t('Wie „{0}“', { 0: g.name })}
+                        sub={`${new Date(g.start_at ?? g.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' })} · ${formatMinutes(gc.game.duration_minutes)} · ${t('{0} Personen', { 0: gc.roles.players_max + gc.roles.hunters_max })}`}
+                        onPick={() => pickGame(g)} />
+                    );
+                  })}
+                  {templates.map((tp) => {
+                    const tc = parseConfig(tp.config_json);
+                    return (
+                      <Choice key={tp.id} on={source === `v:${tp.id}`} icon="⭐" title={tp.name}
+                        sub={`${formatMinutes(tc.game.duration_minutes)} · ${t('{0} Personen', { 0: tc.roles.players_max + tc.roles.hunters_max })} · ${t('deine Variante')}`}
+                        onPick={() => pickTemplate(tp)}
+                        onDelete={() => {
+                          if (!window.confirm(t('Variante „{0}“ löschen?', { 0: tp.name }))) return;
+                          void deleteTemplate(tp.id).then(() => {
+                            setTemplates((l) => l.filter((x) => x.id !== tp.id));
+                            if (source === `v:${tp.id}`) pickNew();
+                          }, (er) => setSaveMsg(errorText(er)));
+                        }} />
+                    );
+                  })}
                 </div>
+                <p className="muted small" style={{ margin: '8px 2px 0' }}>
+                  {source === 'neu' ? t('Personen und Zeit wählst du gleich, den Rest stellt die App ein.') : t('Übernommen werden Personen, Zeit und Regeln. Du kannst alles in den nächsten Schritten ändern.')}
+                </p>
               </>
             )}
-            {fromGame && origin && (
+            {srcGame && (
               <div className="notice small" style={{ marginTop: 8 }}>
                 <label className="check">
                   <input type="checkbox" checked={copyMap} onChange={(e) => setCopyMap(e.target.checked)} />
-                  <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Zonen, Start- und Fluchtpunkte aus „{0}“.', { 0: origin })}</span></span>
+                  <span><strong>{t('Karte übernehmen')}</strong><br /><span className="muted small">{t('Spielfeld, Zonen, Start- und Fluchtpunkte aus „{0}“.', { 0: srcName })}</span></span>
                 </label>
                 <label className="check" style={{ marginTop: 8 }}>
                   <input type="checkbox" checked={samePeople} onChange={(e) => setSamePeople(e.target.checked)} />
-                  <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder dabei, mit ihrer Rolle.', { 0: origin })}</span></span>
+                  <span><strong>{t('Gleiche Leute direkt dabei')}</strong><br /><span className="muted small">{t('Alle aus „{0}“ sind sofort wieder dabei, mit ihrer Rolle.', { 0: srcName })}</span></span>
                 </label>
               </div>
             )}
@@ -332,12 +399,12 @@ export default function NewGamePage() {
             <div>
               <div className="time-chips">
                 {QUICK_TIMES.map((m) => (
-                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m && !origin ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m && !origin} onClick={() => { timeTouched.current = true; setDuration(m); }}>
+                  <button key={m} type="button" className={`wiz-opt time-chip${c.game.duration_minutes === m ? ' on' : ''}`} aria-pressed={c.game.duration_minutes === m} onClick={() => { timeTouched.current = true; setDuration(m); }}>
                     {m === 1440 || m < 60 ? formatMinutes(m) : m % 60 ? `${Math.floor(m / 60)}½ h` : `${m / 60} h`}
                   </button>
                 ))}
               </div>
-              <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) && !origin ? ' on' : ''}`}>
+              <div className={`wiz-opt own${!QUICK_TIMES.includes(c.game.duration_minutes) ? ' on' : ''}`}>
                 <span className="spacer"><span className="t">{t('Andere Zeit')}</span></span>
                 <span className="own-dur">
                   <button type="button" className="iconbtn" aria-label={t('Kürzer')} disabled={c.game.duration_minutes <= 15} onClick={() => { timeTouched.current = true; setDuration(stepDuration(c.game.duration_minutes, -1)); }}><Icon name="minus" size={20} /></button>

@@ -1507,4 +1507,8 @@ export const en: Record<string, string> = {
   "Version {0}": "Version {0}",
   "Sicherheitshinweis: wann du ihn in welchem Spiel bestätigt hast, mit Wortlaut, Rolle, Gerät und IP-Adresse. Nur für den Betreiber, als Nachweis falls etwas passiert. Bleibt auch nach dem Löschen eines Spiels oder Kontos erhalten und wird nach 10 Jahren gelöscht.": "Safety notice: when you confirmed it and in which game, with the wording, role, device and IP address. Only for the operator, as proof in case something happens. Kept even after a game or account is deleted, and deleted after 10 years.",
   "Ausgenommen ist der Nachweis zum Sicherheitshinweis (siehe oben).": "Except the proof for the safety notice (see above).",
+  "Neu": "New",
+  "Die App stellt alles passend zu euch ein": "The app sets everything up to suit you",
+  "Personen und Zeit wählst du gleich, den Rest stellt die App ein.": "You choose people and time next, the app sets the rest.",
+  "Übernommen werden Personen, Zeit und Regeln. Du kannst alles in den nächsten Schritten ändern.": "People, time and rules are taken over. You can change everything in the next steps.",
 };
